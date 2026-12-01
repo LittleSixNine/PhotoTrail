@@ -11,6 +11,7 @@ using PhotoTrail.Windows;
 
 static partial class Program
 {
+  static IEnumerable<DependencyObject> Visuals(DependencyObject root){yield return root;for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var child in Visuals(VisualTreeHelper.GetChild(root,i)))yield return child;}
  [System.Runtime.InteropServices.DllImport("user32.dll")]static extern IntPtr GetWindowDpiAwarenessContext(IntPtr hwnd);
  [System.Runtime.InteropServices.DllImport("user32.dll")]static extern int GetAwarenessFromDpiAwarenessContext(IntPtr context);
  static async Task M7Checks()
@@ -18,7 +19,6 @@ static partial class Program
   await ImportDone();var photos=Control<ListBox>("Photos");var tabs=Control<TabControl>("WorkspaceTabs");var originals=photos.Items.Cast<object>().ToDictionary(r=>Doc(r).FilePath,r=>Doc(r).SourceHash);
   Check(originals.Count==3,"M7-three-isolated-synthetic-JPEG");
   string Peer(FrameworkElement element)=>UIElementAutomationPeer.CreatePeerForElement(element)!.GetName();
-  static IEnumerable<DependencyObject> Visuals(DependencyObject root){yield return root;for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var child in Visuals(VisualTreeHelper.GetChild(root,i)))yield return child;}
   async Task RowNames(ListBox list,string label){foreach(var item in list.Items.Cast<object>()){list.ScrollIntoView(item);await Responsive();var row=(FrameworkElement)list.ItemContainerGenerator.ContainerFromItem(item);Check(Peer(row)==Path.GetFileName(Doc(item).FilePath),"M7-"+label+"-actual-peer-name-is-filename");}}
   M3Call("OpenMetadataTool",Control<TabItem>("SaveTargetTab"));await Responsive();var initialSummary=Control<TextBox>("SaveSummary");var summaryValue=(System.Windows.Automation.Provider.IValueProvider)UIElementAutomationPeer.CreatePeerForElement(initialSummary)!.GetPattern(PatternInterface.Value);Check(summaryValue.IsReadOnly&&summaryValue.Value==L10n.Text("尚未准备保存计划。默认副本；原位必须先备份。")&&(L10n.Language=="zh-Hans"||summaryValue.Value!="尚未准备保存计划。默认副本；原位必须先备份。"),"M7-real-readonly-initial-save-summary-automation-value-localized");((Window)Field("advancedWindow")!).Close();
   await RowNames(photos,"photo-table");Check(Peer(Control<DataGrid>("MetadataGrid"))==(string)window.FindResource("M1.Metadata"),"M7-inspector-peer-has-localized-name");

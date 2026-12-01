@@ -261,18 +261,13 @@
            <Setter Property="MinHeight" Value="50"/>
            <Setter Property="Template">
             <Setter.Value><ControlTemplate TargetType="ListViewItem">
-             <Border x:Name="Row" CornerRadius="4" Background="Transparent" Margin="0" BorderThickness="0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+             <Border x:Name="Row" CornerRadius="4" Background="{TemplateBinding Background}" Margin="0" BorderThickness="0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
               <Grid>
                <GridViewRowPresenter VerticalAlignment="Center" Content="{TemplateBinding Content}" Columns="{Binding View.Columns,RelativeSource={RelativeSource AncestorType=ListView}}"/>
 
               </Grid>
              </Border>
              <ControlTemplate.Triggers>
-              <Trigger Property="ItemsControl.AlternationIndex" Value="1"><Setter TargetName="Row" Property="Background" Value="#18919191"/></Trigger>
-              <MultiDataTrigger><MultiDataTrigger.Conditions>
-               <Condition Binding="{Binding (ItemsControl.AlternationIndex),RelativeSource={RelativeSource AncestorType=GroupItem}}" Value="1"/>
-               <Condition Binding="{Binding (ItemsControl.AlternationIndex),RelativeSource={RelativeSource TemplatedParent}}" Value="0"/>
-              </MultiDataTrigger.Conditions><Setter TargetName="Row" Property="Background" Value="#18919191"/></MultiDataTrigger>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/></Trigger>
               <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#4A919191"/><Setter TargetName="Row" Property="CornerRadius" Value="0"/></Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderThickness" Value="1"/><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/></Trigger>
@@ -282,6 +277,13 @@
              </ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value>
            </Setter>
+           <Style.Triggers>
+            <Trigger Property="ItemsControl.AlternationIndex" Value="1"><Setter Property="Background" Value="#18919191"/></Trigger>
+            <MultiDataTrigger><MultiDataTrigger.Conditions>
+             <Condition Binding="{Binding (ItemsControl.AlternationIndex),RelativeSource={RelativeSource AncestorType=GroupItem}}" Value="1"/>
+             <Condition Binding="{Binding (ItemsControl.AlternationIndex),RelativeSource={RelativeSource Self}}" Value="0"/>
+            </MultiDataTrigger.Conditions><Setter Property="Background" Value="#18919191"/></MultiDataTrigger>
+           </Style.Triggers>
           </Style>
          </ListView.ItemContainerStyle>
          <ListView.GroupStyle>

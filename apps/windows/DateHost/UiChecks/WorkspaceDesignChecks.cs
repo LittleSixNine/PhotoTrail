@@ -51,6 +51,9 @@ static partial class Program
         Check(Bounds(navigation).Width > 0 && !Bounds(lastTab).IntersectsWith(actionBounds),
             "navigation and file actions do not overlap");
         await Capture("metadata");
+        var rows = Visuals(photos).OfType<ListViewItem>().Where(row => !row.IsSelected).Take(2).ToArray();
+        var fills = rows.Select(row => ((Border)row.Template.FindName("Row", row)).Background?.ToString()).ToArray();
+        Check(fills.Length == 2 && fills[0] != fills[1], "consecutive unselected photos have alternating backgrounds");
         Control<RadioButton>("RenameNavigation").IsChecked = true;
         photos.SelectAll();
         Action("RefreshRenameOrder");

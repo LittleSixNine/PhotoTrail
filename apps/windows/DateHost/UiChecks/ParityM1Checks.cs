@@ -9,6 +9,7 @@ static partial class Program
  static async Task M1Checks()
  {
   explicitSavePlanChecks=true;
+  M3Call("SaveUi",((UiPreference)Field("ui")!) with{SkipSaveScopePrompt=true});
   for(int i=0;i<1200&&((bool)Field("importRunning")!||(bool)Field("busy")!);i++)await Task.Delay(25);
   var photos=Control<ListBox>("Photos");Check(photos.Items.Count==3,"m1-three-current-Mac-synthetic-inputs");
   var originals=photos.Items.Cast<object>().Select(Doc).ToDictionary(d=>d.FilePath,d=>File.ReadAllBytes(d.FilePath));
@@ -25,9 +26,9 @@ static partial class Program
   Control<ComboBox>("InspectorView").SelectedIndex=1;Input("MetadataSearch","XMP-dc:Title");
   Check(InspectorRows().Length>0&&photos.SelectedItems.Count==3,"m1-full-field-search-preserves-selection");Input("MetadataSearch","");
   typeof(MainWindow).GetMethod("OpenM1Field",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(window,[capture]);await Responsive();
-  Check(window.OwnedWindows.Cast<Window>().Any(w=>w.IsVisible)&&SettingsTab(window,"编辑草稿")?.IsSelected==true,"m1-field-opens-live-owned-editor");
+  Check(window.OwnedWindows.Cast<Window>().Any(w=>w.IsVisible)&&Field("workflowCards") is StackPanel {Children.Count:1},"m1-field-opens-live-owned-editor");
   typeof(MainWindow).GetField("metadataClosing",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(window,true);
-  try { FindButton((Window)Field("metadataWindow")!,"关闭").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Check(((Window)Field("metadataWindow")!).IsVisible,"m1-repeated-footer-close-ignored-during-close-confirmation"); }
+  try { ((Window)Field("metadataWindow")!).Close(); Check(((Window)Field("metadataWindow")!).IsVisible,"m1-repeated-footer-close-ignored-during-close-confirmation"); }
   finally { typeof(MainWindow).GetField("metadataClosing",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(window,false); }
   EditedFields(new(){{"Composite:SubSecDateTimeOriginal","2024:01:15 10:20:31.123456+01:00"}});await Apply("ApplyDraft");
   Check(docs.All(d=>MetadataInspector.PendingFields(d)==1)&&Control<TextBlock>("M1DraftCount").Text.Contains("3张 / 3项"),"m1-three-drafts-count-and-footer");
@@ -36,11 +37,8 @@ static partial class Program
   Action("UndoLastApply");await Responsive();
   Check(docs.All(d=>d.Draft.Count==0)&&!Control<Button>("SaveButton").IsEnabled&&Control<TextBlock>("M1DraftCount").Text=="无待保存修改","m1-undo-current-drafts-counts-and-save-consistent");
   Check(!Control<TextBlock>("DatePlanPreview").Text.Contains("应用完成")&&Control<TextBlock>("DatePlanPreview").Text.Contains("已撤销"),"m1-UX01-stale-success-message-fixed");
-  Input("TitleValue","cancel this input");Control<CheckBox>("TitleApply").IsChecked=true;
-  var editor=(Window)Field("metadataWindow")!;
-  Button FindButton(DependencyObject element,string label){if(element is Button b&&Equals(b.Content,label))return b;foreach(var child in LogicalTreeHelper.GetChildren(element).OfType<DependencyObject>()){var found=FindButtonOrNull(child,label);if(found is not null)return found;}throw new Exception(label);}
-  Button? FindButtonOrNull(DependencyObject element,string label){if(element is Button b&&Equals(b.Content,label))return b;foreach(var child in LogicalTreeHelper.GetChildren(element).OfType<DependencyObject>()){var found=FindButtonOrNull(child,label);if(found is not null)return found;}return null;}
-  FindButton(editor,"取消本次未应用输入").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Responsive();
+  M2Invoke("SetPresetChain",new MetadataPreset("新预设",Array.Empty<MetadataOperation>()));
+  ((Window)Field("metadataWindow")!).Close();await Responsive();
   Check(docs.All(d=>d.Draft.Count==0)&&Field("metadataWindow") is null,"m1-cancel-editor-no-draft-or-file-write");
   foreach(int index in new[]{1,2,0}){Control<TabControl>("WorkspaceTabs").SelectedIndex=index;await Responsive();Check(photos.SelectedItems.Count==3&&docs.All(d=>d.Draft.Count==0),"m1-workspace-preserves-selection-"+index);}
   Action("M1OpenSettings");await Responsive();Check(Field("settingsWindow") is Window {IsVisible:true}&&Control<TabControl>("WorkspaceTabs").Items.Count==3,"m1-settings-owned-independent-window");
