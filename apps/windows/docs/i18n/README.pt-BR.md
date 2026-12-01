@@ -1,3 +1,7 @@
+## Nova interface do Windows · 2026-12-01
+
+A foto selecionada aparece acima dos campos de metadados. Os ícones da lista indicam leitura concluída, rascunho, somente leitura e erro. A seleção é mantida em janelas estreitas. No mapa, os controles de localização ficam abaixo da foto. Ao renomear, o esquema ativo aparece ao lado dos nomes originais e previstos.
+
 ## Versão de desenvolvimento para Windows · 2026-12-01
 
 Selecione fotos pelo intervalo da trilha e preencha apenas as localizações ausentes. A prévia mostra a quantidade selecionada. A estrela salva uma coordenada WGS-84 confirmada nos favoritos. Por padrão, a renomeação ignora regras com campos ausentes. É possível consultar os metadados de GIF, BMP, WebP, AVIF e JP2.

@@ -1,3 +1,7 @@
+## Nuevo diseño del espacio de trabajo de Windows · 2026-12-01
+
+La foto seleccionada aparece sobre los campos de metadatos. Los iconos de la lista distinguen lectura correcta, borrador, solo lectura y error. La selección se conserva en ventanas estrechas. En el mapa, los controles de ubicación aparecen bajo la foto. Al renombrar, el esquema activo se muestra junto a los nombres originales y previstos.
+
 ## Versión de desarrollo para Windows · 2026-12-01
 
 Selecciona las fotos por el intervalo de la ruta y completa solo las ubicaciones que faltan. La vista previa indica cuántas fotos hay seleccionadas. La estrella guarda una ubicación WGS-84 confirmada. Al renombrar, se omiten por defecto las reglas con campos ausentes. Se pueden consultar los metadatos de GIF, BMP, WebP, AVIF y JP2.

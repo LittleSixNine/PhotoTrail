@@ -1,4 +1,22 @@
 {
+  "准备缩略图": {
+    "zh-Hans": "正在载入预览…",
+    "en": "Loading preview…",
+    "zh-Hant": "正在載入預覽…",
+    "ja": "プレビューを読み込み中…",
+    "ko": "미리보기 로드 중…",
+    "es": "Cargando vista previa…",
+    "pt-BR": "Carregando prévia…"
+  },
+  "预览不可用": {
+    "zh-Hans": "预览不可用",
+    "en": "Preview unavailable",
+    "zh-Hant": "無法預覽",
+    "ja": "プレビューできません",
+    "ko": "미리보기 불가",
+    "es": "Vista previa no disponible",
+    "pt-BR": "Prévia indisponível"
+  },
   "收藏当前位置": {
     "zh-Hans": "收藏当前位置",
     "en": "Favorite this location",

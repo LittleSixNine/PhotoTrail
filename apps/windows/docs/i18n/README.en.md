@@ -1,3 +1,7 @@
+## Windows workspace redesign · 2026-12-01
+
+The metadata workspace shows the selected photo above its fields. A check, pencil, lock or warning identifies the state of each photo. Search and selection remain available in compact windows. The map groups location controls below the preview. The rename workspace places the active scheme beside the original and proposed names.
+
 ## Windows development build · 2026-12-01
 
 Select photos by track time, then fill only missing locations. The preview shows the selection count. Use the star to save a confirmed WGS-84 location. Rename rules skip missing fields by default. GIF, BMP, WebP, AVIF and JP2 support metadata inspection.

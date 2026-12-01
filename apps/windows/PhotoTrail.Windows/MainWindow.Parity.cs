@@ -17,8 +17,11 @@ public partial class MainWindow
 
     void M1ToolbarSized(object sender, SizeChangedEventArgs e)
     {
-        if (M1TopActions is null) return;
-        bool narrow = e.NewSize.Width < 1000;
+        if (M1TopActions is null || M1NavHost is null || M1Toolbar.ActualWidth <= 0) return;
+        double edgeWidth = Math.Max(M1Brand.DesiredSize.Width, M1TopActions.DesiredSize.Width);
+        bool narrow = M1Toolbar.ActualWidth < M1NavHost.DesiredSize.Width + 2 * edgeWidth + 24;
+        Grid.SetColumn(M1NavHost, narrow ? 1 : 0);
+        Grid.SetColumnSpan(M1NavHost, narrow ? 2 : 3);
         Grid.SetRow(M1TopActions, narrow ? 1 : 0);
         Grid.SetColumn(M1TopActions, narrow ? 0 : 2);
         Grid.SetColumnSpan(M1TopActions, narrow ? 3 : 1);
@@ -50,6 +53,7 @@ public partial class MainWindow
         InspectorStatus.Visibility=Selected.Length>0&&InspectorStatus.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
         MetadataGrid.Visibility = Selected.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         M1EditSelectedFields.IsEnabled = !busy && !renameRecoveryRequired && MetadataGrid.SelectedItems.OfType<InspectorRow>().Any(r => r.CanEdit);
+        M1InspectorFieldActions.Visibility = Selected.Length > 0 && MetadataGrid.SelectedItems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         M1FieldSelectionCount.Text = L10n.Message(M1Format("FieldSelectedCount", MetadataGrid.SelectedItems.Count));
     }
     void M1PhotoTableSized(object sender, SizeChangedEventArgs e)

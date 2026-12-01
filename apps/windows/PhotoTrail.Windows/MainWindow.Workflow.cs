@@ -86,7 +86,10 @@ public partial class MainWindow
     void RefreshM2SelectionSummary()
     {
         if(SelectionInfo is null)return;
-        SelectionInfo.ToolTip=selectionSummaryText;SelectionInfo.Text=L10n.Message(narrowMetadata?selectionSummaryText.Replace("\n"," · "):selectionSummaryText);
+        SelectionInfo.ToolTip=L10n.Message(selectionSummaryText);
+        System.Windows.Automation.AutomationProperties.SetHelpText(SelectionInfo,(string)SelectionInfo.ToolTip);
+        SelectionInfo.Text=Photos.SelectedItems.Count==1 && Photos.SelectedItem is PhotoRow row
+            ? row.Name : L10n.Message(selectionSummaryText.Split('\n')[0]);
     }
     void M2ShowInspectorCounts(object sender,RoutedEventArgs e)=>MessageBox.Show(this,InspectorCounts.Text+(InspectorStatus.Text.Length>0?"\n"+InspectorStatus.Text:""),WText("Diagnostics"),MessageBoxButton.OK,MessageBoxImage.Information);
     void OpenWorkflowFields(IEnumerable<InspectorRow> selection)

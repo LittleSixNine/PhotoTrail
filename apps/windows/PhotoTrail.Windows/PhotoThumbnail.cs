@@ -11,7 +11,7 @@ public sealed class PhotoThumbnail : Grid
     public static readonly DependencyProperty DocumentProperty=DependencyProperty.Register(nameof(Document),typeof(PhotoDocument),typeof(PhotoThumbnail),new PropertyMetadata(null,(d,e)=>((PhotoThumbnail)d).Refresh()));
     public PhotoDocument? Document{get=>(PhotoDocument?)GetValue(DocumentProperty);set=>SetValue(DocumentProperty,value);}
     public bool Strip{get;set;}
-    readonly Image image=new(){Stretch=Stretch.Uniform};readonly TextBlock status=new(){Text="准备缩略图",TextWrapping=TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,FontSize=11};CancellationTokenSource? request;int revision;
+    readonly Image image=new(){Stretch=Stretch.Uniform};readonly TextBlock status=new(){Text=L10n.Text("准备缩略图"),TextWrapping=TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,FontSize=11};CancellationTokenSource? request;int revision;
     MainWindow? owner;
     Grid? backplates;
     Border? countBadge;
@@ -51,10 +51,10 @@ public sealed class PhotoThumbnail : Grid
     protected override void OnDpiChanged(DpiScale oldDpi,DpiScale newDpi){base.OnDpiChanged(oldDpi,newDpi);Refresh();}
     internal async void Refresh()
     {
-        if(Document is not {} document){request?.Cancel();image.Source=null;return;}
+        if(Document is not {} document){request?.Cancel();revision++;image.Source=null;status.Visibility=Visibility.Collapsed;ToolTip=null;return;}
         if(!IsLoaded||Window.GetWindow(this) is not MainWindow window)return;
-        request?.Cancel();request?.Dispose();request=new();var token=request.Token;var generation=++revision;var dpi=VisualTreeHelper.GetDpi(this).DpiScaleX;var pixels=ThumbnailLoader.Pixels(Strip?Math.Max(160,ActualWidth):80,dpi,Strip);image.Source=null;status.Visibility=Visibility.Visible;status.Text="准备缩略图";
-        try{var result=await window.LoadThumbnailAsync(document,pixels,dpi,false,token);if(!IsLoaded||token.IsCancellationRequested||generation!=revision||!ReferenceEquals(Document,document)||!window.ThumbnailConsumerCurrent(document))return;image.Source=result;status.Visibility=Visibility.Collapsed;ToolTip=$"显示规格{pixels}px · DPI倍率{dpi:F2}；只读显示。";}
-        catch(OperationCanceledException){}catch(Exception){if(IsLoaded&&!token.IsCancellationRequested&&generation==revision){status.Text="预览不可用";ToolTip="当前合法解码不可用；元数据读取及来源资格独立。";}}
+        request?.Cancel();request?.Dispose();request=new();var token=request.Token;var generation=++revision;var dpi=VisualTreeHelper.GetDpi(this).DpiScaleX;var pixels=ThumbnailLoader.Pixels(Strip?Math.Max(160,ActualWidth):80,dpi,Strip);image.Source=null;status.Visibility=Visibility.Visible;status.Text=L10n.Text("准备缩略图");
+        try{var result=await window.LoadThumbnailAsync(document,pixels,dpi,false,token);if(!IsLoaded||token.IsCancellationRequested||generation!=revision||!ReferenceEquals(Document,document)||!window.ThumbnailConsumerCurrent(document))return;image.Source=result;status.Visibility=Visibility.Collapsed;ToolTip=$"{pixels} px · {dpi:F2}×";}
+        catch(OperationCanceledException){}catch(Exception){if(IsLoaded&&!token.IsCancellationRequested&&generation==revision){status.Text=L10n.Text("预览不可用");ToolTip=status.Text;}}
     }
 }

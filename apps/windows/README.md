@@ -1,3 +1,7 @@
+## Windows workspace redesign · 2026-12-01
+
+The metadata workspace shows the selected photo above its fields. A check, pencil, lock or warning identifies the state of each photo. Search and selection remain available in compact windows. The map groups location controls below the preview. The rename workspace places the active scheme beside the original and proposed names.
+
 ## Windows development build · 2026-12-01
 
 The map sidebar can select photos by track time, fill only missing locations, and save a named favorite from a photo with a confirmed WGS-84 position. Multi-selection shows one thumbnail and a count. Rename presets now skip rules with missing fields by default. GIF, BMP, WebP, AVIF and JP2 can be imported for metadata inspection. The comparison target is Mac 0.5.20. [Windows behavior](docs/BEHAVIOR.md)

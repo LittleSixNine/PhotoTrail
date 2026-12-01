@@ -1156,7 +1156,9 @@ public partial class MainWindow : Window
             get=>Document.VerifiedCaptureDate?.SortProjection;
         }
         public string Name => Path.GetFileName(Document.FilePath);
-        public string ReadState => M1Label(Document.InspectionError.Length>0?"ReadFailed":Document.Draft.Count>0?"Draft":!Document.CanStage?"ReadOnly":"Read");
+        public string StateKey => Document.InspectionError.Length>0?"ReadFailed":Document.Draft.Count>0?"Draft":!Document.CanStage?"ReadOnly":"Read";
+        public string ReadState => M1Label(StateKey);
+        public string StateGlyph => StateKey switch { "ReadFailed" => "\uE7BA", "Draft" => "\uE70F", "ReadOnly" => "\uE72E", _ => "\uE73E" };
         public string OriginalTagCount => Document.Inspection is null?L10n.Text("未知"):Document.Inspection.Count(v=>v.Counted).ToString();
         public int DraftCount => MetadataInspector.PendingFields(Document);
         public string Summary => Document.FileType+" · "+L10n.Text(Document.SidecarPath is null?"内嵌":"XMP旁车")+" · "+L10n.Text("原标签")+OriginalTagCount+(Document.InspectionError.Length>0?L10n.Text("（过期/失败）"):"")+" · "+(Document.Draft.Count>0?L10n.Format("{0}项草稿",MetadataInspector.PendingFields(Document)):L10n.Text("原始值"));

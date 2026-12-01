@@ -32,6 +32,7 @@ public sealed record InspectorRow(string Section,string Name,string Tag,string V
     public string DisplayState=>(HasDraft?"● "+DraftLabel+" · ":"")+(StateLabel.Length>0?StateLabel:State);
     public string ActionLabel=>CanEdit?"✎":"🔒";
     string DisplayTag=>EditTag??Tag.Split(" / ",StringSplitOptions.None)[^1];
+    public bool IsFilePath => DisplayTag is "File:FilePath" or "System:FilePath";
     public bool IsDate=>VerifiedMetadataDates.IsDate(DisplayTag)||MetadataTimes.IsSystem(DisplayTag)||MetadataTimes.IsPartial(DisplayTag);
     internal bool HasFullDateDisplay=>IsDate&&System.Text.RegularExpressions.Regex.IsMatch(Value,@"^\d{4}[:-]\d{2}[:-]\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.Z+\-]|$)",System.Text.RegularExpressions.RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(50));
     public string? LocalDateDisplay {get;init;}

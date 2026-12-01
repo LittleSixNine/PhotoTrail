@@ -1,14 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.5.10-win.parity.20261201</Version>
-    <FileVersion>0.5.10.6</FileVersion>
+    <Version>0.5.10-win.workspace.20261201</Version>
+    <FileVersion>0.5.10.7</FileVersion>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="../../../Resources/Assets.xcassets/AppIcon.appiconset/icon_32x32@2x.png" Link="Resources/AppMark.png" />
     <EmbeddedResource Include="Resources/LocalizedStrings.json" />
     <EmbeddedResource Include="Resources/MetadataDevices.json" />
     <Content Include="../licenses/**/*" Link="licenses/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

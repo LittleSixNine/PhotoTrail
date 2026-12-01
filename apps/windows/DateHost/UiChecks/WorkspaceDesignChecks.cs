@@ -1,0 +1,93 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+static partial class Program
+{
+    static async Task WorkspaceDesignChecks()
+    {
+        await ImportDone();
+        var photos = Control<ListView>("Photos");
+        Check(photos.Items.Count >= 3, "display fixtures imported");
+        var sample = Doc(photos.Items[1]);
+        sample.SetDraft(new Dictionary<string,string> { ["XMP-dc:Title"]="PhotoTrail" });
+        M3Call("RefreshPhotoRows");
+        photos.SelectedIndex = 0;
+        window.Width = 1280;
+        window.Height = 800;
+        var root = (FrameworkElement)window.Content;
+        var theme = Control<ComboBox>("ThemeChoice");
+        theme.SelectedIndex = 1;
+        async Task Capture(string name, bool dark = false)
+        {
+            await Responsive();
+            await Task.Delay(350);
+            root.UpdateLayout();
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth),
+                (int)Math.Ceiling(root.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            var backdrop = new DrawingVisual();
+            using (var draw = backdrop.RenderOpen())
+                draw.DrawRectangle(dark ? Brushes.Black : Brushes.White, null, new Rect(root.RenderSize));
+            bitmap.Render(backdrop);
+            bitmap.Render(root);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var stream = File.Create(Path.Combine(folder, name + ".png"));
+            encoder.Save(stream);
+        }
+        var fields = Control<DataGrid>("MetadataGrid");
+        await Responsive();
+        Check(fields.IsVisible && fields.Items.Count > 0, "selected photo displays metadata");
+        var navigation = Control<RadioButton>("MetadataNavigation");
+        var actions = Control<WrapPanel>("M1TopActions");
+        var lastTab = Control<RadioButton>("RenameNavigation");
+        Rect Bounds(FrameworkElement item) => item.TransformToAncestor(root).TransformBounds(new Rect(item.RenderSize));
+        var actionBounds = Bounds(actions);
+        Check(Bounds(navigation).Width > 0 && !Bounds(lastTab).IntersectsWith(actionBounds),
+            "navigation and file actions do not overlap");
+        await Capture("metadata");
+        Control<RadioButton>("RenameNavigation").IsChecked = true;
+        photos.SelectAll();
+        Action("RefreshRenameOrder");
+        await RenameWait();
+        Check(Control<DataGrid>("RenamePreview").Items.Count >= 3,"rename shows selected photo names");
+        await Capture("rename");
+        photos.SelectedIndex = -1;
+        photos.SelectedIndex = 0;
+        Check(Control<DataGrid>("RenamePreview").IsVisible, "rename preview visible");
+        Control<RadioButton>("MapNavigation").IsChecked = true;
+        await Capture("map");
+        var browser = Control<Microsoft.Web.WebView2.Wpf.WebView2>("MapView");
+        if (browser.CoreWebView2 is { } webView)
+        {
+            using var preview = File.Create(Path.Combine(folder, "map-webview.png"));
+            await webView.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,preview);
+            var mapBounds = Bounds(browser);
+            File.WriteAllText(Path.Combine(folder,"map-bounds.json"), System.Text.Json.JsonSerializer.Serialize(
+                new { mapBounds.X, mapBounds.Y, mapBounds.Width, mapBounds.Height }));
+        }
+        Check(Control<Grid>("M4MapWorkspace").IsVisible, "map workspace visible");
+        Control<RadioButton>("MetadataNavigation").IsChecked = true;
+        theme.SelectedIndex = 2;
+        await Capture("metadata-dark", true);
+        window.Width = 780;
+        window.Height = 620;
+        await Responsive();
+        Control<RadioButton>("M2NarrowFields").IsChecked = true;
+        await Capture("narrow", true);
+        Check(fields.IsVisible && !photos.IsVisible && photos.SelectedItems.Count == 1,
+            "narrow inspector retains photo selection");
+        window.Width = 720;
+        window.Height = 480;
+        await Responsive();
+        await Capture("minimum", true);
+        Check(fields.ActualHeight > 90 && fields.ActualWidth > 600,
+            $"minimum inspector usable ({fields.ActualWidth:F0} × {fields.ActualHeight:F0})");
+        sample.ClearDraft();
+        M3Call("RefreshPhotoRows");
+        File.WriteAllText(Path.Combine(folder, "design-checks.json"),
+            System.Text.Json.JsonSerializer.Serialize(evidence));
+    }
+}
