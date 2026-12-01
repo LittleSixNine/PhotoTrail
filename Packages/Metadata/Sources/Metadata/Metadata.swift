@@ -164,6 +164,26 @@ extension Metadata {
         return dateFormatter.string(from: date)
     }
 
+    /// Photos supplies an absolute instant, including any subsecond component.
+    public static func libraryTimestamp(from date: Date) -> String {
+        let interval = date.timeIntervalSinceReferenceDate
+        var seconds = floor(interval)
+        var nanos = Int(((interval - seconds) * 1_000_000_000).rounded())
+        if nanos == 1_000_000_000 { seconds += 1; nanos = 0 }
+        let base = Date(timeIntervalSinceReferenceDate: seconds)
+        var fraction = String(format: "%09d", nanos)
+        while fraction.last == "0" { fraction.removeLast() }
+        return libraryFormatter.string(from: base).replacingOccurrences(of: "|", with: fraction.isEmpty ? "" : "." + fraction)
+    }
+
+    private static let libraryFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = dateFormat + "'|'XXXXX"
+        return formatter
+    }()
+
     // dateTimeCreated as a string, empty when nil
     public var timestamp: String {
         dateTimeCreated ?? ""
@@ -200,11 +220,13 @@ extension Metadata {
             var fraction = ""
             if let dot = stamp.firstIndex(of: ".") {
                 let digits = stamp[stamp.index(after: dot)...].prefix { $0.isASCII && $0.isNumber }
-                guard !digits.isEmpty, stamp.distance(from: stamp.startIndex, to: dot) == 19 else { return nil }
+                guard !digits.isEmpty, let space = stamp[..<dot].lastIndex(of: " ") else { return nil }
+                let clock = stamp[stamp.index(after: space)..<dot].split(separator: ":", omittingEmptySubsequences: false)
+                guard clock.count == 3, clock.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }) else { return nil }
                 fraction = "." + digits
                 whole.removeSubrange(dot..<digits.endIndex)
             }
-            let tail = whole.dropFirst(19)
+            let tail = whole.lastIndex(of: " ").map { whole[$0...] } ?? whole[...]
             let offset = whole.hasSuffix("Z") || tail.contains("+") || tail.contains("-")
             guard let base = (offset ? zoned : plain).date(from: whole) else { return nil }
             return (base.addingTimeInterval(Double("0" + fraction) ?? 0), base, fraction)

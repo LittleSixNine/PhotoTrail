@@ -252,6 +252,7 @@ public struct MetadataWorkflowPreview: Sendable {
     public static func validateSources(_ readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)]) throws {
         var seen = Set<String>()
         for reading in readings {
+            try Task.checkCancellation()
             guard reading.image.metadataInspectionURL?.standardizedFileURL == reading.snapshot.url.standardizedFileURL,
                   MetadataInspectionFileVersion.read(reading.snapshot.url) == reading.snapshot.version,
                   case .file(let device, let inode, _, _, _, _, _) = reading.snapshot.version else {

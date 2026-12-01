@@ -34,9 +34,9 @@ enum PhotoStripSort: String, CaseIterable {
 }
 
 @MainActor private func importPhotoTrack(_ url: URL, store: Store<PhotoTrailState, PhotoTrailEvent>,
-                              workspace: LocationWorkspace) {
+                              workspace: LocationWorkspace) async {
     workspace.tracks.markPhotoGenerated(url)
-    OpenHelper.importFiles(store, urls: [url], description: L10n.text("导入照片轨迹"))
+    await OpenHelper.importFiles(store, urls: [url], description: L10n.text("导入照片轨迹"), waitUntilIdle: true).value
 }
 
 private struct HorizontalFilmstripWheelMonitor: NSViewRepresentable {
@@ -829,7 +829,7 @@ fileprivate extension PhotoDetailPage {
                     try PhotoGPXDocument(scan: scan, timeZone: zone, segmentGap: minutes * 60)
                         .saveGenerated(timeZone: zone)
                 }.value
-                importPhotoTrack(url, store: store, workspace: workspace)
+                await importPhotoTrack(url, store: store, workspace: workspace)
             } catch { gpxError = error.localizedDescription }
         }
     }
@@ -976,12 +976,8 @@ struct PhotoGPXOptionsView: View {
         }
         .padding(24).frame(width: 420)
         .task {
-            let snapshot = images
-            let zone = timeZone
-            let result = await Task.detached(priority: .userInitiated) {
-                PhotoGPXDocument.Scan(images: snapshot, timeZone: zone)
-            }.value
-            if !Task.isCancelled { scan = result }
+            if let result = try? await PhotoGPXDocument.Scan.preview(images: images, timeZone: timeZone),
+               !Task.isCancelled { scan = result }
         }
         .onAppear {
             let value = SettingsPreferences.photoGPXGap / 60

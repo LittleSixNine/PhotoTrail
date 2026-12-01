@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var store: Store<PhotoTrailState, PhotoTrailEvent>? {
         didSet {
             guard let store else { return }
-            for urls in pendingOpen { OpenHelper.importFiles(store, urls: urls, description: "open with", fromFinder: true) }
+            for urls in pendingOpen { OpenHelper.importFiles(store, urls: urls, description: "open with", waitUntilIdle: true) }
             pendingOpen.removeAll()
         }
     }
@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         if let store {
-            OpenHelper.importFiles(store, urls: urls, description: "open with", fromFinder: true)
+            OpenHelper.importFiles(store, urls: urls, description: "open with", waitUntilIdle: true)
             if store.mainWindow?.isVisible == false {
                 store.mainWindow?.orderFront(self)
             }

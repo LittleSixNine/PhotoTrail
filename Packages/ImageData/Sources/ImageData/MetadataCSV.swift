@@ -154,8 +154,14 @@ public enum MetadataCSV {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         return try load(authorized: authorized) { reader, emit in
-            while let chunk = try handle.read(upToCount: 65536), !chunk.isEmpty {
-                try reader.consume(chunk, emit: emit)
+            while true {
+                try Task.checkCancellation()
+                let consumed = try autoreleasepool {
+                    guard let chunk = try handle.read(upToCount: 65536), !chunk.isEmpty else { return false }
+                    try reader.consume(chunk, emit: emit)
+                    return true
+                }
+                if !consumed { break }
             }
         }
     }

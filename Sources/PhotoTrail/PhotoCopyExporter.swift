@@ -1,4 +1,3 @@
-import CryptoKit
 import Exiftool
 import Foundation
 import ImageData
@@ -80,7 +79,7 @@ enum PhotoCopyExporter {
             var item = Item(source: source.path, output: target.path,
                             status: "failed", reason: L10n.text("副本写入或回读验证失败。"))
             do {
-                let originalHash = try digest(source)
+                let originalHash = try RenameExecutor.digest(source)
                 try fileManager.createDirectory(at: target.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
                 guard !fileManager.fileExists(atPath: target.path) else {
@@ -99,7 +98,7 @@ enum PhotoCopyExporter {
                 guard let expected = metadata.location, let actual = saved.location,
                       abs(expected.latitude - actual.latitude) <= 0.000001,
                       abs(expected.longitude - actual.longitude) <= 0.000001,
-                      try digest(source) == originalHash else {
+                      try RenameExecutor.digest(source) == originalHash else {
                     throw CocoaError(.fileWriteUnknown)
                 }
                 guard renamex_np(copy.path, target.path, UInt32(RENAME_EXCL)) == 0 else {
@@ -166,15 +165,5 @@ enum PhotoCopyExporter {
         let child = url.standardizedFileURL.pathComponents
         let parent = directory.standardizedFileURL.pathComponents
         return child.count >= parent.count && Array(child.prefix(parent.count)) == parent
-    }
-
-    private static func digest(_ url: URL) throws -> SHA256.Digest {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while let data = try handle.read(upToCount: 1_048_576), !data.isEmpty {
-            hasher.update(data: data)
-        }
-        return hasher.finalize()
     }
 }

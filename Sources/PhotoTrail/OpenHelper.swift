@@ -22,9 +22,9 @@ enum OpenHelper {
 
     @MainActor @discardableResult
     static func importFiles(_ store: Store<PhotoTrailState, PhotoTrailEvent>, urls: [URL],
-                            description: String, fromFinder: Bool = false, finished: (@MainActor () -> Void)? = nil) -> Task<Void, Never> {
+                            description: String, waitUntilIdle: Bool = false, finished: (@MainActor () -> Void)? = nil) -> Task<Void, Never> {
         store.importProgress.enqueue {
-            while fromFinder && (store.saveInProgress || store.renameInProgress || store.importProgress.isActive) {
+            while waitUntilIdle && (store.saveInProgress || store.renameInProgress || store.importProgress.isActive) {
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
             }
             guard !store.saveInProgress, !store.renameInProgress, !store.importProgress.isActive else { return }

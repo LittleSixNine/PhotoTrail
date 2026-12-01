@@ -31,9 +31,18 @@ struct PhotoGPXDocument: FileDocument {
         var skipped = [Skipped]()
         var count: Int { points.count }
 
+        @concurrent static func preview(images: [ImageData], timeZone: TimeZone) async throws -> Scan {
+            try Scan(images: images, timeZone: timeZone, checkCancellation: Task.checkCancellation)
+        }
+
         init(images: [ImageData], timeZone: TimeZone) {
+            self.init(images: images, timeZone: timeZone, checkCancellation: {})
+        }
+
+        init(images: [ImageData], timeZone: TimeZone, checkCancellation: () throws -> Void) rethrows {
             let parser = Metadata.CaptureDateParser(timeZone: timeZone)
             for image in images {
+                try checkCancellation()
                 let metadata = image.metadata
                 let reason: String
                 if let coordinate = metadata.location {
@@ -50,7 +59,10 @@ struct PhotoGPXDocument: FileDocument {
                 } else { reason = "缺少定位" }
                 skipped.append(Skipped(id: image.id, name: image.name, reason: reason))
             }
-            points.sort { $0.date < $1.date }
+            try points.sort { left, right in
+                try checkCancellation()
+                return left.date < right.date
+            }
         }
     }
 

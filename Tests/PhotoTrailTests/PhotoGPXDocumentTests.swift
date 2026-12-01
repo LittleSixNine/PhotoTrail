@@ -70,6 +70,21 @@ struct PhotoGPXDocumentTests {
         }
     }
 
+    @Test func previewStopsDuringScanningAndSorting() throws {
+        let photo = image(name: "burst", timestamp: "2026:9:6 8:00:00.125", latitude: 31, longitude: 121)
+        let photos = Array(repeating: photo, count: 10)
+        for stop in [2, photos.count + 1] {
+            var checks = 0
+            #expect(throws: CancellationError.self) {
+                _ = try PhotoGPXDocument.Scan(images: photos, timeZone: .gmt) {
+                    checks += 1
+                    if checks == stop { throw CancellationError() }
+                }
+            }
+            #expect(checks == stop)
+        }
+    }
+
     @Test func batchSizesAndSkipReasons() async {
         let sample = image(name: "sample", timestamp: "2026:09:16 08:00:00", latitude: 31, longitude: 121)
         for count in [1000, 10000] {

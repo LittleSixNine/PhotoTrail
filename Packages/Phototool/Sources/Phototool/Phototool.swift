@@ -11,7 +11,7 @@ public struct Phototool {
         var metadata = Metadata(source: .photos(item, asset))
         if let asset {
             metadata.dateTimeCreated = if let date = asset.creationDate {
-                Metadata.timestamp(from: date)
+                Metadata.libraryTimestamp(from: date)
             } else {
                 nil
             }

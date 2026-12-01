@@ -40,6 +40,7 @@ struct MetadataWorkflowView: View {
     @State private var presetName = ""
     @State private var selectedPreset = ""
     @State private var notice = ""
+    @State private var csvImport: Task<Void, Never>?
     @State private var busy = false
 
     init(readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)], initialTargets: [MetadataTag] = [],
@@ -79,7 +80,7 @@ struct MetadataWorkflowView: View {
                         Button(L10n.text("编排操作"), systemImage: "arrow.left") { workflowTab = "actions" }
                     }
                     Spacer()
-                }
+                }.disabled(busy)
             }
             Group {
                 if isBatch { ScrollView { batchForm.padding(18) } }
@@ -90,7 +91,7 @@ struct MetadataWorkflowView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(.background, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
-            .disabled(application.busy || application.applied)
+            .disabled(busy || application.busy || application.applied)
             if application.result != nil {
                 ScrollView {
                     MetadataBatchResultView(application: application, readings: readings,
@@ -106,7 +107,7 @@ struct MetadataWorkflowView: View {
             }
             Divider()
             HStack(spacing: 12) {
-                if application.busy { ProgressView().controlSize(.small) }
+                if application.busy || busy { ProgressView().controlSize(.small) }
                 Spacer()
                 Button(L10n.text(application.busy ? "取消" : "关闭")) { application.cancel(); dismiss() }.keyboardShortcut(.cancelAction)
                 if isBatch || workflowTab != "presets" {
@@ -128,7 +129,7 @@ struct MetadataWorkflowView: View {
                     tag = .sidecarDate
                 }
             }
-            .onDisappear { application.cancel() }
+            .onDisappear { csvImport?.cancel(); application.cancel() }
             .onChange(of: store.state) { application.stateChanged(store.state) }
             .onChange(of: mode) { if isBatch { importedPlan = nil } }
             .onChange(of: input) { if isBatch { importedPlan = nil } }
@@ -311,13 +312,15 @@ private extension MetadataWorkflowView {
         guard importedPlan != nil || !incompleteCards else { return }
         application.apply(readings: readings, operations: activeOperations, imported: importedPlan, store: store)
     }
-    private func records() throws -> [MetadataCSVRecord] {
+    nonisolated private static func records(_ readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)]) throws -> [MetadataCSVRecord] {
+        guard !readings.isEmpty else { return [] }
         var common = readings[0].snapshot.url.deletingLastPathComponent()
         while !readings.allSatisfy({ $0.snapshot.url.path.hasPrefix(common.path + "/") }) && common.path != "/" {
             common.deleteLastPathComponent()
         }
         let prefix = common.path == "/" ? "/" : common.path + "/"
         return try readings.map { reading in
+            try Task.checkCancellation()
             var values = reading.snapshot.values
             for (tag, change) in reading.image.creatorDraft?.changes ?? [:] {
                 switch change { case .set(let value): values[tag] = value; case .remove: values[tag] = nil }
@@ -327,31 +330,35 @@ private extension MetadataWorkflowView {
         }
     }
     private func exportCSV(displayOnly: Bool) {
-        perform { try saveFile(Data(MetadataCSV.export(records(), tags: MetadataTag.allCases.filter { $0 != .captureLocation }, displayOnly: displayOnly).utf8),
+        perform { try saveFile(Data(MetadataCSV.export(Self.records(readings), tags: MetadataTag.allCases.filter { $0 != .captureLocation }, displayOnly: displayOnly).utf8),
                                name: displayOnly ? "metadata-display.csv" : "metadata.csv", type: .commaSeparatedText) }
     }
     private func importCSV() {
-        perform {
-            guard let url = openFile(type: .commaSeparatedText) else { return }
-            let records = try records()
-            let imported = try MetadataCSV.load(contentsOf: url, authorized: records)
-            var items: [MetadataCreatorEditPlan.Item] = [], steps: [MetadataCreatorEditPlan.Item] = []
-            var warnings = imported.warnings
-            var skipDetails: [MetadataWorkflowPreview.SkippedItem] = []
-            for (record, reading) in zip(records, readings) {
-                guard let actions = imported.operations[record.id], !actions.isEmpty else { continue }
-                let plan = try MetadataWorkflowPreview.prepare([reading], operations: actions)
-                items += plan.items; steps += plan.steps; skipDetails += plan.skipDetails
-                warnings += plan.skipped.filter { plan.skipReasons[$0] == .unsupportedField }.map {
-                    L10n.text("已跳过不支持的文件或字段") + ": " + $0
+        guard !busy, let url = openFile(type: .commaSeparatedText) else { return }
+        let snapshot = readings
+        let revision = store.state.imageRevision
+        let selection = store.selection
+        let order = store.sortOrder
+        busy = true
+        notice = ""
+        importedPlan = nil
+        csvImport = Task {
+            defer { busy = false; csvImport = nil }
+            do {
+                let plan = try await Self.csvPlan(url: url, readings: snapshot)
+                try Task.checkCancellation()
+                guard store.state.imageRevision == revision, store.selection == selection, store.sortOrder == order,
+                      !store.saveInProgress, !store.renameInProgress, !store.importProgress.isActive else {
+                    throw MetadataCreatorPlanError.sourceChanged
                 }
+                importedPlan = plan
+                notice = plan.skipped.joined(separator: "\n")
+            } catch {
+                if !Task.isCancelled { perform { throw error } }
             }
-            // The original selection is also validated as a whole to reject shared physical targets.
-            try MetadataWorkflowPreview.validateSources(readings)
-            importedPlan = MetadataWorkflowPreview(items: items, steps: steps, skipped: warnings, skipDetails: skipDetails)
-            notice = warnings.joined(separator: "\n")
         }
     }
+
     private func exportXMP() {
         busy = true
         let url = readings[0].snapshot.url
@@ -416,6 +423,30 @@ private extension MetadataWorkflowView {
 }
 
 
+
+extension MetadataWorkflowView {
+    @concurrent static func csvPlan(url: URL, readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)]) async throws -> MetadataWorkflowPreview {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let records = try records(readings)
+        let imported = try MetadataCSV.load(contentsOf: url, authorized: records)
+        var items: [MetadataCreatorEditPlan.Item] = [], steps: [MetadataCreatorEditPlan.Item] = []
+        var warnings = imported.warnings
+        var skipDetails: [MetadataWorkflowPreview.SkippedItem] = []
+        for (record, reading) in zip(records, readings) {
+            try Task.checkCancellation()
+            guard let actions = imported.operations[record.id], !actions.isEmpty else { continue }
+            let plan = try MetadataWorkflowPreview.prepare([reading], operations: actions)
+            items += plan.items; steps += plan.steps; skipDetails += plan.skipDetails
+            warnings += plan.skipped.filter { plan.skipReasons[$0] == .unsupportedField }.map {
+                L10n.text("已跳过不支持的文件或字段") + ": " + $0
+            }
+        }
+        // The original selection is also validated as a whole to reject shared physical targets.
+        try MetadataWorkflowPreview.validateSources(readings)
+        return MetadataWorkflowPreview(items: items, steps: steps, skipped: warnings, skipDetails: skipDetails)
+    }
+}
 
 extension MetadataTag {
     var displayName: String {

@@ -115,7 +115,9 @@ extension PhotoTrailReducer {
                                    since: originalDate)
             }
             let timestamp: String
-            if state[id].isLivePhotoPair {
+            if case .photos = state[id].metadata.source {
+                timestamp = Metadata.libraryTimestamp(from: updatedDate)
+            } else if state[id].isLivePhotoPair {
                 let formatter = DateFormatter()
                 formatter.locale = Locale(identifier: "en_US_POSIX")
                 formatter.timeZone = state.timeZone ?? .current

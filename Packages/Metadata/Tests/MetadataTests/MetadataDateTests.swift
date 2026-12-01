@@ -3,6 +3,28 @@ import Testing
 @testable import Metadata
 
 struct MetadataDateTests {
+    @Test func legacyWidthsWithFractionAndZone() throws {
+        let parser = Metadata.CaptureDateParser(timeZone: .gmt)
+        let expected = try #require(parser.parse("2026:09:06 00:00:00.125Z"))
+        for value in ["2026:9:6 0:00:00.125", "2026:9:6 8:00:00.125+08:00", "2026:9:5 19:00:00.125-05:00"] {
+            let parsed = try #require(parser.parse(value))
+            #expect(parsed.date == expected.date)
+            #expect(parsed.fraction == ".125")
+        }
+        #expect(parser.parse("2026:9:6 0:00.125:00") == nil)
+        #expect(parser.parse("2026:2:30 8:00:00.125") == nil)
+    }
+
+    @Test func libraryInstantsRetainBurstTimesAcrossMidnight() throws {
+        let parser = Metadata.CaptureDateParser(timeZone: TimeZone(secondsFromGMT: -7 * 3600))
+        for instant in [-0.125, 0, 0.125, 0.875, 86400.125] {
+            let date = Date(timeIntervalSinceReferenceDate: instant)
+            let stamp = Metadata.libraryTimestamp(from: date)
+            #expect(try #require(Metadata.CaptureDateParser(timeZone: .gmt).parse(stamp)).date == date)
+            #expect(try #require(parser.parse(stamp)).date == date)
+        }
+    }
+
     @Test func timestampNoDate() async throws {
         let metadata = Metadata(source: .image(imageURL))
         #expect(metadata.dateTimeCreated == nil)

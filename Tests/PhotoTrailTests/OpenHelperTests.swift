@@ -56,13 +56,29 @@ struct OpenHelperTests {
         #expect(!progress.preparesPhotoMetadata)
     }
 
+    @Test func generatedTrackWaitsForActiveImport() async throws {
+        let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".gpx")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let xml = #"<gpx version="1.1"><trk><trkseg><trkpt lat="1" lon="2"><time>2026-01-01T00:00:00Z</time></trkpt></trkseg></trk></gpx>"#
+        try Data(xml.utf8).write(to: url)
+        let store = Store(initialState: PhotoTrailState(), reduce: PhotoTrailReducer())
+        store.importProgress.begin(.scanning)
+        let job = OpenHelper.importFiles(store, urls: [url], description: "generated", waitUntilIdle: true)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(store.gpxImportRevision == 0)
+        store.importProgress.finish()
+        await job.value
+        #expect(store.gpxImportRevision == 1)
+        #expect(store.gpxBadFileNames.isEmpty && !store.gpxGoodFileNames.isEmpty)
+    }
+
     @Test func finderBatchesKeepOrderAndDeduplicateWhenDequeued() async throws {
         let store = Store(initialState: PhotoTrailState(), reduce: PhotoTrailReducer())
         let a = try #require(Bundle.main.url(forResource: "P1000658", withExtension: "JPG"))
         let b = try #require(Bundle.main.url(forResource: "L1000051", withExtension: "JPG"))
         var counts: [Int] = []
-        let first = OpenHelper.importFiles(store, urls: [a], description: "first", fromFinder: true) { counts.append(store.imageData.count) }
-        let second = OpenHelper.importFiles(store, urls: [a, b], description: "second", fromFinder: true) { counts.append(store.imageData.count) }
+        let first = OpenHelper.importFiles(store, urls: [a], description: "first", waitUntilIdle: true) { counts.append(store.imageData.count) }
+        let second = OpenHelper.importFiles(store, urls: [a, b], description: "second", waitUntilIdle: true) { counts.append(store.imageData.count) }
         #expect(store.importProgress.waitingBatches == 1)
         await first.value
         await second.value

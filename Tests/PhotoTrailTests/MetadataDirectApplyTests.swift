@@ -19,6 +19,28 @@ import UDF
         return (folder, readings)
     }
 
+    @Test func csvPreparationYieldsMainActorDuringLargeImport() async throws {
+        let (folder, readings) = try input(1)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let record = try MetadataCSVRecord(url: readings[0].snapshot.url, relativePath: readings[0].image.name,
+                                           values: [.titleDefault: .text("Imported")])
+        let file = folder.appendingPathComponent("import.csv")
+        let rows = try MetadataCSV.export([record], tags: [.titleDefault]).components(separatedBy: "\r\n")
+        let csv = rows[0] + ",ignored\r\n" + rows[1] + "," + String(repeating: "a", count: 4 * 1024 * 1024)
+        try Data(csv.utf8).write(to: file)
+        var ticks = 0
+        let heartbeat = Task { @MainActor in
+            while !Task.isCancelled {
+                try await Task.sleep(for: .milliseconds(5))
+                ticks += 1
+            }
+        }
+        defer { heartbeat.cancel() }
+        let plan = try await MetadataWorkflowView.csvPlan(url: file, readings: readings)
+        #expect(ticks > 0)
+        #expect(plan.items.count == 1)
+    }
+
     @Test func scaleCommitAndUndo() throws {
         let (folder, readings) = try input(530)
         defer { try? FileManager.default.removeItem(at: folder) }
