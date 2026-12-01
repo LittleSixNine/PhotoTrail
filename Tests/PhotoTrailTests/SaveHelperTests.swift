@@ -319,15 +319,14 @@ struct SaveHelperTests {
         try FileManager.default.copyItem(at: source, to: imageURL)
 
         let original = Exiftool.helper.metadata(from: nil, primaryURL: imageURL)
-        var edited = original
-        edited.dateTimeCreated = "2030:01:02 03:04:05"
-        let image = ImageData(metadata: edited, name: imageURL.lastPathComponent)
+        var image = ImageData(metadata: original, name: imageURL.lastPathComponent)
+        image.metadata.dateTimeCreated = "2030:01:02 03:04:05"
         var state = PhotoTrailState()
         state.imageData = [image]
         let store = Store(initialState: state, reduce: PhotoTrailReducer())
 
         let status = await SaveHelper.saveToImageTasks(
-            store, [image.id: edited], true, nil, nil, false, "PhotoTrail")
+            store, [image.id: image.metadata], true, nil, nil, false, "PhotoTrail")
 
         #expect(status == .saveOK)
         let sidecarURL = imageURL.deletingPathExtension().appendingPathExtension("xmp")
@@ -335,7 +334,7 @@ struct SaveHelperTests {
         let imageAfter = Exiftool.helper.metadata(from: nil, primaryURL: imageURL)
         let sidecarAfter = Exiftool.helper.metadata(from: sidecarURL, primaryURL: imageURL)
         #expect(imageAfter.dateTimeCreated == original.dateTimeCreated)
-        #expect(sidecarAfter.dateTimeCreated == edited.dateTimeCreated)
+        #expect(sidecarAfter.dateTimeCreated == image.metadata.dateTimeCreated)
         guard case .xmp = store[image.id].metadata.source else {
             Issue.record("Successful first sidecar save did not switch the in-memory source")
             return
