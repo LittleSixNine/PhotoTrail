@@ -135,6 +135,9 @@ public sealed class PhotoDocument
             ((!metadata.TryGetProperty("File:FileType", out var fileType) || fileType.ToString() != "XMP") &&
              (!metadata.TryGetProperty("File:MIMEType", out var mime) || !mime.ToString().StartsWith("image/", StringComparison.OrdinalIgnoreCase))))
             throw new InvalidDataException("文件内容不是图片或XMP，未导入。");
+        if(ImportSource.Types.TryGetValue(Path.GetExtension(file),out var expected) &&
+            (!metadata.TryGetProperty("File:FileType",out var actual) || actual.ToString()!=expected))
+            throw new InvalidDataException("实际内容类型与候选扩展名不一致，未接纳。");
         if (metadata.TryGetProperty("ExifTool:Warning", out var warning) && warning.ToString().Contains("JPEG format error", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("JPEG结构损坏，未导入。");
         if (external is { } sidecarMetadata && (sidecarMetadata.ValueKind != JsonValueKind.Object || sidecarMetadata.TryGetProperty("ExifTool:Error", out _) || sidecarMetadata.TryGetProperty("Error", out _) || !sidecarMetadata.TryGetProperty("File:FileType", out var sidecarType) || sidecarType.ToString() != "XMP"))

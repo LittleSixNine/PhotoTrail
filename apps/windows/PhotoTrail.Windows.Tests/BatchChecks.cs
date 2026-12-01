@@ -16,6 +16,12 @@ static class BatchChecks
             var single=await PhotoDocument.LoadAsync(client,reading.FilePath);var photo=reading.Document!;
             Check(photo.SourceHash==single.SourceHash && photo.SidecarHash==single.SidecarHash && photo.FileType==single.FileType && PhotoDocument.EditableTags.All(tag=>photo.Value(tag)==single.Value(tag)),"batch metadata/source version agrees with single read");
         }
+        var wrongExtension=Path.Combine(folder,"jpeg-as.png");
+        File.Copy(second,wrongExtension);
+        var wrongBatch=await PhotoDocument.LoadBatchAsync(client,[wrongExtension,second]);
+        Check(wrongBatch[0].Document is null && wrongBatch[1].Document is not null,"batch import and reread isolate mismatched image type");
+        try{await PhotoDocument.LoadAsync(client,wrongExtension);throw new Exception("wrong extension accepted");}
+        catch(InvalidDataException){Check(true,"single read rejects mismatched image type");}
         var bad=Path.Combine(folder,"not-image.jpg");File.WriteAllText(bad,"plain text, no image");
         var missing=Path.Combine(folder,"missing-file.jpg");
         var mixed=await PhotoDocument.LoadBatchAsync(client,new[]{first,bad,missing,second});
