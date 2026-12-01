@@ -15,9 +15,8 @@ struct TrackAdjustmentView: View {
     @State private var north = "0"
     @State private var eastward = true
     @State private var northward = true
-    @State private var preview: TrackRecord?
+    @State private var preview: TrackRecord.AdjustmentPreview?
     @State private var previewTask: Task<Void, Never>?
-    @State private var previewChanges = false
     @State private var applying = false
     @State private var error: String?
 
@@ -70,7 +69,7 @@ struct TrackAdjustmentView: View {
                         TrackThumbnail(segments: adjustedSegments, framingSegments: framing).frame(height: 70)
                     }
                 }
-                Text(record.timeRange + " → " + preview.timeRange)
+                Text(record.timeRange + " → " + record.timeRange(offset: preview.seconds))
                     .font(.caption).textSelection(.enabled)
             }
             if let error { Text(error).foregroundStyle(.orange).font(.callout) }
@@ -90,7 +89,7 @@ struct TrackAdjustmentView: View {
                             OperationFailure.present(self.error!)
                         }
                     }
-                }.disabled(preview == nil || !previewChanges).keyboardShortcut(.defaultAction)
+                }.disabled(preview?.changed != true).keyboardShortcut(.defaultAction)
             }
         }.disabled(applying).interactiveDismissDisabled(applying).padding(20).frame(width: 580)
         .onChange(of: parameters) { cancelPreview() }
@@ -123,19 +122,16 @@ struct TrackAdjustmentView: View {
                 (values[0] * 86_400 + values[1] * 3_600 + values[2] * 60 + values[3]) * (later ? 1 : -1) : 0
             let eastOffset = values[4] * (eastward ? 1 : -1)
             let northOffset = values[5] * (northward ? 1 : -1)
-            let log = record.log
+            let source = record
             let worker = Task.detached(priority: .userInitiated) {
-                let adjusted = try log.adjusted(seconds: time, east: eastOffset, north: northOffset)
-                try Task.checkCancellation()
-                return (TrackRecord(log: adjusted), adjusted != log)
+                try source.adjustmentPreview(seconds: time, east: eastOffset, north: northOffset)
             }
             previewTask = Task {
                 defer { if !Task.isCancelled { previewTask = nil } }
                 do {
                     let result = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
                     guard !Task.isCancelled else { return }
-                    preview = result.0
-                    previewChanges = result.1
+                    preview = result
                     error = nil
                 } catch {
                     guard !Task.isCancelled else { return }

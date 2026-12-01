@@ -81,10 +81,29 @@ struct TrackRecord: Codable, Identifiable, Equatable, Sendable {
         return result
     }
 
+    struct AdjustmentPreview: Sendable {
+        let log: GpxTrackLog
+        let thumbnailSegments: [[MapCoordinate]]
+        let seconds: Double
+        let changed: Bool
+    }
+
+    func adjustmentPreview(seconds: Double, east: Double, north: Double) throws -> AdjustmentPreview {
+        let adjusted = try log.adjusted(seconds: seconds, east: east, north: north)
+        try Task.checkCancellation()
+        let thumbnails = try adjusted.tracks.flatMap(\.segments).compactMap { segment -> [MapCoordinate]? in
+            try Task.checkCancellation()
+            guard segment.points.count >= 2 else { return nil }
+            return Self.thumbnail(segment.points.map { MapCoordinate(latitude: $0.lat, longitude: $0.lon) })
+        }
+        return AdjustmentPreview(log: adjusted, thumbnailSegments: thumbnails, seconds: seconds, changed: adjusted != log)
+    }
+
     var hasRecordedTimes: Bool { earliest != nil }
-    var timeRange: String {
+    var timeRange: String { timeRange(offset: 0) }
+    func timeRange(offset: TimeInterval) -> String {
         guard let first = earliest, let last = latest else { return L10n.text("无记录时间") }
-        let start = Date(timeIntervalSince1970: first), end = Date(timeIntervalSince1970: last)
+        let start = Date(timeIntervalSince1970: first + offset), end = Date(timeIntervalSince1970: last + offset)
         let formatter = DateFormatter()
         formatter.locale = L10n.locale
         formatter.setLocalizedDateFormatFromTemplate("yyyyMMddHHmm")

@@ -31,6 +31,11 @@ struct TrackLibraryTests {
         let thumbnail = try #require(record.thumbnailSegments.first)
         #expect(thumbnail.count <= 258 && thumbnail.contains { $0.latitude == 50 })
         #expect(record.segments[0].count == 2_000)
+        let preview = try record.adjustmentPreview(seconds: 0, east: 15, north: 0)
+        let applied = TrackRecord(log: preview.log)
+        #expect(preview.changed && preview.thumbnailSegments == applied.thumbnailSegments)
+        #expect(record.timeRange(offset: preview.seconds) == applied.timeRange)
+        #expect(preview.log.tracks[0].segments[0].points.count == 2_000)
     }
 
     @Test func cacheSurvivesVisibilityAndRestartWithoutConversionRequests() async throws {
