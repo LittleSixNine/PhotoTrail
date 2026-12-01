@@ -427,18 +427,38 @@ extension Exiftool {
     /// Existing IPTC with an unspecified legacy encoding is never silently recoded.
     /// New IPTC gets an explicit UTF-8 declaration; UTF-8 IPTC keeps its declaration.
     public func needsIPTCUTF8Declaration(image: URL, changes: [MetadataTag: MetadataTagChange]) throws -> Bool {
-        let sets = changes.filter { tag, change in
-            if case .set = change { return tag.rawValue.hasPrefix("IPTC:") }; return false
+        guard Self.setsIPTC(changes) else { return false }
+        return try filesNeedingIPTCUTF8Declaration([image]).contains(image)
+    }
+
+    public static func setsIPTC(_ changes: [MetadataTag: MetadataTagChange]) -> Bool {
+        changes.contains { tag, change in
+            if case .set = change { return tag.rawValue.hasPrefix("IPTC:") }
+            return false
         }
-        guard !sets.isEmpty else { return false }
-        let data = try run(["-j", "-G1", "-IPTC:all", image.path])
-        let entries = try JSONSerialization.jsonObject(with: data) as? [[String: Any]]
-        guard let entry = entries?.first else { throw ExiftoolError.invalidTagOutput }
-        let existing = entry.filter { $0.key.hasPrefix("IPTC:") }
-        guard existing.isEmpty || entry["IPTC:CodedCharacterSet"] as? String == "UTF8" else {
-            throw ExiftoolError.unsupportedIPTCEncoding
+    }
+
+    public func filesNeedingIPTCUTF8Declaration(_ files: [URL]) throws -> Set<URL> {
+        var missing = Set<URL>()
+        // Bound both the command line and the JSON containing existing IPTC fields.
+        let chunkSize = 32
+        for start in stride(from: 0, to: files.count, by: chunkSize) {
+            try Task.checkCancellation()
+            let chunk = files[start..<min(start + chunkSize, files.count)]
+            let args = ["-j", "-G1", "-IPTC:all"] + chunk.map(\.path)
+            let data = try chunk.count == 1 ? run(args) : runOneShot(args)
+            guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+                  rows.count == chunk.count else { throw ExiftoolError.invalidTagOutput }
+            for (row, file) in zip(rows, chunk) {
+                guard row["SourceFile"] as? String == file.path else { throw ExiftoolError.invalidTagOutput }
+                if !row.keys.contains(where: { $0.hasPrefix("IPTC:") }) {
+                    missing.insert(file)
+                } else if row["IPTC:CodedCharacterSet"] as? String != "UTF8" {
+                    throw ExiftoolError.unsupportedIPTCEncoding
+                }
+            }
         }
-        return existing.isEmpty
+        return missing
     }
 
     public func update(

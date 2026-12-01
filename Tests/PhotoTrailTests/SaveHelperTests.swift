@@ -3,6 +3,9 @@ import Exiftool
 import Foundation
 import ImageData
 import Metadata
+import PhotosUI
+import Phototool
+import SwiftUI
 import Testing
 import UDF
 
@@ -515,4 +518,48 @@ struct RegionSaveStateTests {
         }
     }
 
+}
+
+extension SaveHelperTests {
+    @Test func libraryLocationSaveOnlyWritesAnExplicitCaptureDate() async throws {
+        let asset = PHAsset()
+        let item = PhotosPickerItem(itemIdentifier: "synthetic-asset")
+        let imported = Phototool.metadata(from: item, asset: asset)
+        #expect(imported.dateTimeCreated == nil)
+        for baseline in [nil, "2026:12:01 08:30:00.125+08:00"] as [String?] {
+            var metadata = imported
+            metadata.dateTimeCreated = baseline
+            var image = ImageData(metadata: metadata, name: "photo")
+            image.metadata.location = Coords(latitude: 31, longitude: 121)
+            var state = PhotoTrailState()
+            state.imageData = [image]
+            let store = Store(initialState: state, reduce: PhotoTrailReducer())
+            var calls = 0
+            let status = await SaveHelper.saveToLibrary(store, [image]) { date, location, input, writeLocation in
+                calls += 1
+                #expect(date == nil)
+                #expect(input === asset && writeLocation)
+                #expect(location?.coordinate.latitude == 31 && location?.coordinate.longitude == 121)
+                return true
+            }
+            #expect(calls == 1 && status == .saveOK)
+            image = store[image.id]
+            image.metadata.dateTimeCreated = "2026:12:01 01:30:00.125Z"
+            let expected = try Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse("2026-12-01T01:30:00.125Z")
+            let dateStatus = await SaveHelper.saveToLibrary(store, [image]) { date, _, _, writeLocation in
+                calls += 1
+                #expect(date == expected && !writeLocation)
+                return true
+            }
+            #expect(calls == 2 && dateStatus == .saveOK)
+            image = store[image.id]
+            image.metadata.dateTimeCreated = "invalid"
+            let invalid = await SaveHelper.saveToLibrary(store, [image]) { _, _, _, _ in
+                Issue.record("Invalid date must keep the draft and skip the PhotoKit write")
+                return true
+            }
+            #expect(invalid == .saveError && !store.saveFailures.isEmpty)
+            #expect(store[image.id].original?.dateTimeCreated != "invalid")
+        }
+    }
 }

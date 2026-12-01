@@ -243,14 +243,12 @@ struct PhotoTrailReducer: Reducer, Sendable {
             newState.trackMatches = updates.filter { photoIDs.contains($0.id) }
 
         case .applyTrackMatches:
-            for entry in state.trackMatches where state.selection.contains(entry.id) && entry.status == .matched && entry.coords != nil && state[entry.id].updatable
-                && !state[entry.id].livePairReadOnly && !state[entry.id].livePhotoAmbiguous {
-                update(&newState, id: entry.id,
-                       location: entry.coords, elevation: entry.elevation)
-                newState[entry.id].metadata.gpsMapDatum = "WGS-84"
-                if let pairedID = state[entry.id].pairedID, state[pairedID].updatable {
-                    newState[pairedID].metadata.gpsMapDatum = "WGS-84"
-                }
+            let indices = Dictionary(uniqueKeysWithValues: state.imageData.indices.map { (state.imageData[$0].id, $0) })
+            for entry in state.trackMatches where state.selection.contains(entry.id) && entry.status == .matched {
+                guard let coords = entry.coords, let index = indices[entry.id] else { continue }
+                let pairedIndex = state.imageData[index].pairedID.flatMap { indices[$0] }
+                update(&newState, at: index, pairedIndex: pairedIndex, location: coords,
+                       elevation: entry.elevation, confirmedWGS84: true)
             }
             newState.trackMatches = []
 

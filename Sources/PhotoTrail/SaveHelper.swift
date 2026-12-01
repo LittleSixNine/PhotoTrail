@@ -5,6 +5,7 @@ import ImageData
 import Imagetool
 import Metadata
 import Phototool
+import Photos
 import OSLog
 import SwiftUI
 import UDF
@@ -132,11 +133,7 @@ enum SaveHelper {
     @discardableResult
     static func save(_ store: Store<PhotoTrailState, PhotoTrailEvent>, workspace: LocationWorkspace? = nil) -> Task<Void, Never> {
         // capture the data needed to update images
-        let libraryImages =
-            Dictionary(uniqueKeysWithValues: store.libraryImages.map {
-                (store.imageData[$0].id, store.imageData[$0].metadata
-                    .forSaving(comparedTo: store.imageData[$0].original))
-            })
+        let libraryImages = store.libraryImages.map { store.imageData[$0] }
         let fileImages =
             Dictionary(uniqueKeysWithValues: store.fileImages.map {
                 (store.imageData[$0].id, store.imageData[$0].metadata
@@ -269,16 +266,23 @@ enum SaveHelper {
     }
 
     static func saveToLibrary(_ store: Store<PhotoTrailState, PhotoTrailEvent>,
-                              _ info: [ImageData.ID: Metadata]) async -> SaveStatus {
+                              _ images: [ImageData],
+                              update: (Date?, CLLocation?, PHAsset, Bool) async -> Bool = Phototool.update) async -> SaveStatus {
         var saveStatus: SaveStatus = .saveOK
-        for (id, metadata) in info {
+        for image in images {
+            let id = image.id
+            let metadata = image.metadata.forSaving(comparedTo: image.original)
             if case .photos(_, let asset) = metadata.source, let asset {
-                let timestamp = metadata.date()
+                let dateEdited = metadata.dateTimeCreated != image.original?.dateTimeCreated
+                let timestamp = dateEdited ? metadata.parsedDate() : nil
+                if dateEdited && timestamp == nil {
+                    store.send(.saveFailure(image.name + ": " + L10n.text("拍摄时间缺失或格式错误。")), undoable: false)
+                    store.send(.saveProgress(1), undoable: false)
+                    saveStatus = .saveError
+                    continue
+                }
                 let location = metadata.clLocation(nil)
-                let ok = await Phototool.update(timestamp: timestamp,
-                                                location: location,
-                                                for: asset,
-                                                updateLocation: !metadata.preserveGPSOnSave)
+                let ok = await update(timestamp, location, asset, !metadata.preserveGPSOnSave)
                 if ok {
                     store.send(.imageSaved(id, metadata), undoable: false)
                 } else {

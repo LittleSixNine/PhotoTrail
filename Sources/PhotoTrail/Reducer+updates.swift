@@ -17,6 +17,13 @@ extension PhotoTrailReducer {
 
     func update(_ state: inout PhotoTrailState, id: ImageData.ID,
                 location: Coords?, elevation: Double? = nil) {
+        guard let index = state.imageIndex(for: id) else { return }
+        let pairedIndex = state.imageIndex(for: state.imageData[index].pairedID)
+        update(&state, at: index, pairedIndex: pairedIndex, location: location, elevation: elevation)
+    }
+
+    func update(_ state: inout PhotoTrailState, at index: Int, pairedIndex: Int?,
+                location: Coords?, elevation: Double?, confirmedWGS84: Bool = false) {
         func logFormat(_ location: Coords?, elevation: Double?) -> String {
             var formatted = "none"
             if let location {
@@ -28,8 +35,8 @@ extension PhotoTrailReducer {
             return formatted
         }
 
-        guard state[id].updatable, !state[id].livePairReadOnly, !state[id].livePhotoAmbiguous else { return }
-        let logImg = state[id]
+        let logImg = state.imageData[index]
+        guard logImg.updatable, !logImg.livePairReadOnly, !logImg.livePhotoAmbiguous else { return }
         logger.notice("""
             \(logImg.name, privacy: .public)
                 \(logFormat(logImg.metadata.location,
@@ -37,19 +44,16 @@ extension PhotoTrailReducer {
             \(logFormat(location, elevation: elevation), privacy: .public)
             """)
 
-        state[id].supersedeMovieLocationDraft()
-        state[id].metadata.location = location
-        state[id].metadata.gpsMapDatum = state[id].isLocalMovie && location != nil ? "WGS-84" : nil
-        if !state[id].isLocalMovie {
-            state[id].metadata.gpsProcessingMethod = nil
-            state[id].metadata.elevation = elevation
+        func setLocation(_ image: inout ImageData, paired: Bool) {
+            image.supersedeMovieLocationDraft()
+            image.metadata.location = location
+            image.metadata.gpsMapDatum = (confirmedWGS84 || image.isLocalMovie) && location != nil ? "WGS-84" : nil
+            if paired || !image.isLocalMovie { image.metadata.gpsProcessingMethod = nil }
+            if !image.isLocalMovie { image.metadata.elevation = elevation }
         }
-        if let pairedID = state[id].pairedID, state[pairedID].updatable {
-            state[pairedID].supersedeMovieLocationDraft()
-            state[pairedID].metadata.location = location
-            state[pairedID].metadata.gpsMapDatum = state[pairedID].isLocalMovie && location != nil ? "WGS-84" : nil
-            state[pairedID].metadata.gpsProcessingMethod = nil
-            if !state[pairedID].isLocalMovie { state[pairedID].metadata.elevation = elevation }
+        setLocation(&state.imageData[index], paired: false)
+        if let pairedIndex, state.imageData[pairedIndex].updatable {
+            setLocation(&state.imageData[pairedIndex], paired: true)
         }
         state.unsavedChanges = true
     }

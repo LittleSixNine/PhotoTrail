@@ -155,17 +155,16 @@ public enum MetadataCreatorPlanError: Error {
 final class MetadataEditValidation {
     var iptcVersions: [URL: MetadataInspectionFileVersion] = [:]
 
-    func checkIPTC(_ target: URL, version: MetadataInspectionFileVersion,
-                   changes: [MetadataTag: MetadataTagChange]) throws {
-        guard changes.contains(where: { tag, change in
-            if case .set = change { return tag.rawValue.hasPrefix("IPTC:") }
-            return false
-        }), iptcVersions[target] != version else { return }
-        _ = try Exiftool.helper.needsIPTCUTF8Declaration(image: target, changes: changes)
-        guard MetadataInspectionFileVersion.read(target) == version else {
-            throw MetadataCreatorPlanError.sourceChanged
+    func checkIPTC(_ items: [MetadataCreatorEditPlan.Item]) throws {
+        let pending = items.filter { iptcVersions[$0.target] != $0.version && Exiftool.setsIPTC($0.changes) }
+        guard !pending.isEmpty else { return }
+        _ = try Exiftool.helper.filesNeedingIPTCUTF8Declaration(pending.map(\.target))
+        for item in pending {
+            guard MetadataInspectionFileVersion.read(item.target) == item.version else {
+                throw MetadataCreatorPlanError.sourceChanged
+            }
+            iptcVersions[item.target] = item.version
         }
-        iptcVersions[target] = version
     }
 }
 
@@ -290,18 +289,13 @@ public struct MetadataCreatorEditPlan: Sendable {
             }
             let edit = try change(value)
             if let edit { changes[tag] = edit }
-            if changes.keys.contains(where: { $0.rawValue.hasPrefix("IPTC:") }) {
-                try (validation ?? MetadataEditValidation()).checkIPTC(target, version: reading.snapshot.version, changes: changes)
-                guard MetadataInspectionFileVersion.read(target) == reading.snapshot.version else {
-                    throw MetadataCreatorPlanError.sourceChanged
-                }
-            }
             items.append(Item(id: reading.image.id, imageURL: imageURL,
                               target: target, sidecar: sidecar,
                               tag: tag, originalValue: value,
                               version: reading.snapshot.version,
                               change: edit, changes: changes))
         }
+        try (validation ?? MetadataEditValidation()).checkIPTC(items)
         return Self(items: items)
     }
 }

@@ -184,35 +184,40 @@ enum LocationHelper {
                                   tracks: [GpxTrackLog]? = nil) -> Task<Void, Never> {
         let requestID = UUID()
         store.send(.trackMatchStarted(requestID), undoable: false)
-        var locations: [LocationById] = []
+        let images = store.imageData
+        let selection = store.selection
         let timeZone = store.timeZone
+        let matchingTracks = tracks ?? store.gpxTracks
+        return Task {
+            let updates = await match(images, selection: selection, timeZone: timeZone,
+                                      overwriteExisting: overwriteExisting, extendedTime: extendedTime,
+                                      tracks: matchingTracks)
+            guard !Task.isCancelled, store.trackMatchRequestID == requestID else { return }
+            store.send(.locationFromTrack(updates), undoable: false)
+        }
+    }
 
-        for id in store.selection {
-            let metadata = store[id].metadata
-            if metadata.location != nil && !overwriteExisting {
-                locations.append(LocationById(id: id, timestamp: 0, coords: nil, elevation: nil,
-                                              status: .alreadyLocated,
-                                              reason: L10n.text("照片已有定位，默认不覆盖。")))
-            } else if let date = metadata.parsedDate(timeZone: timeZone) {
-                locations.append(LocationById(id: id, timestamp: date.timeIntervalSince1970,
-                                              coords: nil, elevation: nil))
+    @concurrent private static func match(_ images: [ImageData], selection: Set<ImageData.ID>,
+                                          timeZone: TimeZone, overwriteExisting: Bool,
+                                          extendedTime: Double, tracks: [GpxTrackLog]) async -> [LocationById] {
+        let parser = Metadata.CaptureDateParser(timeZone: timeZone)
+        var inputs: [LocationById] = []
+        inputs.reserveCapacity(selection.count)
+        for image in images where selection.contains(image.id) {
+            if Task.isCancelled { return [] }
+            var input = LocationById(id: image.id, timestamp: 0, coords: nil, elevation: nil)
+            if image.metadata.location != nil && !overwriteExisting {
+                input.status = .alreadyLocated
+                input.reason = L10n.text("照片已有定位，默认不覆盖。")
+            } else if let stamp = image.metadata.dateTimeCreated, let date = parser.parse(stamp)?.date {
+                input.timestamp = date.timeIntervalSince1970
             } else {
-                locations.append(LocationById(id: id, timestamp: 0, coords: nil, elevation: nil,
-                                              status: .missingTime,
-                                              reason: L10n.text("拍摄时间缺失或格式错误。")))
+                input.status = .missingTime
+                input.reason = L10n.text("拍摄时间缺失或格式错误。")
             }
+            inputs.append(input)
         }
-        let frozenTracks = store.gpxTracks
-        let matchingTracks = tracks ?? frozenTracks
-        let task = Task {
-            let updatedLocations = await Self.locations(for: locations,
-                                                        extendedTime: extendedTime,
-                                                        tracks: matchingTracks)
-            guard store.trackMatchRequestID == requestID else { return }
-            store.send(.locationFromTrack(updatedLocations),
-                       undoable: false)
-        }
-        return task
+        return await locations(for: inputs, extendedTime: extendedTime, tracks: tracks)
     }
 
     // look up the location for all the LocationById entries passed to

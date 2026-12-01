@@ -48,7 +48,20 @@ struct MetadataDirectApplyValidationTests {
         #expect(readback[.titleDefault] == .text("Synthetic"))
         #expect(readback[.iptcCountry] == .text("Synthetic"))
         #expect(readback[.exifModel] == .text("Synthetic Camera"))
+        // Mix files without IPTC and an existing UTF-8 entry across a chunk boundary.
+        let jpeg = try #require(bitmap.representation(using: .jpeg, properties: [:]))
+        let empty = try (0..<33).map { index in
+            let file = folder.appendingPathComponent("批次-\(index).jpg")
+            try jpeg.write(to: file)
+            return file
+        }
+        let batch = empty + [url]
+        #expect(try Exiftool.helper.filesNeedingIPTCUTF8Declaration(batch) == Set(empty))
         _ = try Exiftool.helper.run(["-overwrite_original", "-IPTC:CodedCharacterSet=", url.path])
+        do {
+            _ = try Exiftool.helper.filesNeedingIPTCUTF8Declaration(batch)
+            Issue.record("A legacy IPTC record in the last chunk must reject the batch")
+        } catch Exiftool.ExiftoolError.unsupportedIPTCEncoding {}
         #expect(throws: Exiftool.ExiftoolError.self) {
             try MetadataCreatorEditPlan.prepare(input(), tag: .iptcCity, action: .setText("Synthetic"), validation: validation)
         }
