@@ -1,3 +1,7 @@
+## Windows workspace visual checks
+
+Run `UiChecks.exe <output-folder> --workspace-design-checks <photo-copies…>` with isolated preferences, history and a separate WebView2 profile. Supply at least three readable photo copies, including a JPEG eligible for a title draft as the second photo in the sorted list. The checker switches among the three production workspaces and verifies navigation bounds, rename preview, minimum window dimensions and selection retention. It saves light and dark views. The map browser surface has its own capture and its position is recorded in `map-bounds.json`. Set `PHOTOTRAIL_CHECK_OPEN_MAP=1` for an online check that also waits for the public basemap to report ready.
+
 WIN-LAUNCH-CLOSEOUT-20261019: Write-blocking scans still freshly validate every record, volume/root and unknown state, but skip presentation-only creation-time sorting. UI history retains newest-first order.
 
 WIN-PRE-RELEASE-20261019 recovery: full history discovery runs on a worker and is awaited before ending save/recovery busy state. RestoreAsync still rereads the selected record and performs all per-file proofs; check-only reads remain fresh. One redundant pre-read was removed. No record cache, unknown-state bypass, DateHost change or new concurrency was added.

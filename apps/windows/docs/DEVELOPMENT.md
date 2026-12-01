@@ -1,3 +1,7 @@
+## Windows 工作区视觉回归
+
+在隔离偏好、历史记录和 WebView2 配置的 Windows 测试实例中运行 `UiChecks.exe <输出目录> --workspace-design-checks <照片副本…>`。至少传入三张支持元数据读取的照片，排序后第二张须为可暂存标题的 JPEG。程序在三个真实工作区切换，检查导航范围、改名预览、最小窗口以及选中照片的保留情况，并保存浅色和深色截图。内嵌浏览器的像素与 WPF 分开捕获，位置记在 `map-bounds.json`。在允许加载公共底图的环境中设置 `PHOTOTRAIL_CHECK_OPEN_MAP=1`，还会等待地图就绪回执。
+
 WIN-V1-TIMING-20261023: run `--v1-subset-checks`, `--r08a-rule-checks`, `--rename-preset-checks`, and `--launch-scope-checks` with isolated preferences, counters, history and synthetic files. Bind final-DLL checks separately. Performance probes are private diagnostic copies only; production scheduling and refresh are unchanged.
 
 WIN-LAUNCH-CLOSEOUT-20261019: 阻写检查复用完整历史读取校验，但不执行仅界面需要的创建时间排序；每次仍新读全部记录、根路径和unknown。
