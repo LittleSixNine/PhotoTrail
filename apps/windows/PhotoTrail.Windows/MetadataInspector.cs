@@ -10,7 +10,15 @@ public sealed record InspectorField(string Section,string Tag)
 public sealed record InspectorValue(string Role,string Tag,string Value)
 {
     public string Family=>Tag.Split(':')[0];
-    public string Canonical=>Family+":"+Tag.Split(':')[^1];
+    public string Canonical
+    {
+        get
+        {
+            int first=Tag.IndexOf(':'),last=Tag.LastIndexOf(':');
+            if(first==last)return first<0?Tag+":"+Tag:Tag;
+            return string.Concat(Tag.AsSpan(0,first+1),Tag.AsSpan(last+1));
+        }
+    }
     public bool IsCopy=>Tag.Split(':').Length>2;
     public bool Counted=>Family is not("File" or "System" or "Composite" or "ExifTool");
 }
@@ -155,21 +163,33 @@ public static class MetadataInspector
     public static InspectorRow[] Rows(IReadOnlyList<PhotoDocument> docs,IReadOnlySet<string> common)
     {
         if(docs.Count==0)return [];
-        var all=docs.SelectMany(d=>d.Inspection??[]).DistinctBy(v=>(v.Role,v.Tag)).ToArray();var rows=new List<InspectorRow>();var covered=new HashSet<(string,string)>();
+        var valuesBySource=new Dictionary<(string Role,string Tag),Dictionary<int,string>>();
+        for(int i=0;i<docs.Count;i++)
+        {
+            foreach(var entry in docs[i].Inspection??[])
+            {
+                var key=(entry.Role,entry.Tag);
+                if(!valuesBySource.TryGetValue(key,out var values))valuesBySource[key]=values=new();
+                values.TryAdd(i,entry.Value);
+            }
+        }
+        var all=valuesBySource.Keys;
+        bool failed=docs.Any(d=>d.InspectionError.Length>0),unread=docs.Any(d=>d.Inspection is null);
+        var rows=new List<InspectorRow>();var covered=new HashSet<(string,string)>();
         var fields=Standard.Concat(Configurable.Concat(common).Distinct(StringComparer.Ordinal).Where(t=>!Standard.Any(f=>f.Tag==t)).Select(t=>new InspectorField("附加字段",t)));
         foreach(var field in fields) {
-            var keys=all.Where(v=>Matches(field.Tag,v.Tag)).Select(v=>(v.Role,v.Tag)).Distinct().ToArray();
+            var keys=all.Where(v=>Matches(field.Tag,v.Tag)).ToArray();
             if(keys.Length==0){
                 bool editable=docs.Count>0&&docs.All(d=>MetadataFields.CanEdit(d,field.Tag))&&!SavePlan.IsGps(field.Tag);
                 bool draft=docs.Any(d=>d.Draft.ContainsKey(field.Tag));
-                var current=docs.Select(d=>d.Value(field.Tag)).ToArray();
+                var current=draft?docs.Select(d=>d.Value(field.Tag)).ToArray():Array.Empty<string>();
                 string value=!draft?"":current.Distinct(StringComparer.Ordinal).Count()==1?current[0]:$"混合值（{current.Count(v=>v.Length>0)}/{docs.Count}有值）";
-                string state=field.Tag=="File:MDItemUserTags"?"平台例外：Finder标签本体":docs.Any(d=>d.InspectionError.Length>0)?"读取失败／过期":docs.Any(d=>d.Inspection is null)?"未读":draft&&value.Length>0?(current.Distinct(StringComparer.Ordinal).Count()>1?"混合值":"已读"):"缺失";
+                string state=field.Tag=="File:MDItemUserTags"?"平台例外：Finder标签本体":failed?"读取失败／过期":unread?"未读":draft&&value.Length>0?(current.Distinct(StringComparer.Ordinal).Count()>1?"混合值":"已读"):"缺失";
                 rows.Add(new(field.Section,field.Name,field.Tag,value,state,common.Contains(field.Tag),editable,editable?field.Tag:null){HasDraft=draft,ReadOnlyReason=editable?"":ReadonlyReason(field.Tag)});continue;
             }
             foreach(var key in keys){if(!covered.Add(key))continue;Add(field.Section,field.Name,key.Role,key.Tag,common.Any(t=>Matches(t,key.Tag)));}
         }
-        foreach(var key in all.Select(v=>(v.Role,v.Tag)).Distinct())if(covered.Add(key))Add("附加字段",Label(key.Tag),key.Role,key.Tag,common.Any(t=>Matches(t,key.Tag)));
+        foreach(var key in all)if(covered.Add(key))Add("附加字段",Label(key.Tag),key.Role,key.Tag,common.Any(t=>Matches(t,key.Tag)));
         if(docs.Count==1)for(int i=0;i<rows.Count;i++)if(rows[i].Tag.Contains("IPTC:",StringComparison.Ordinal))rows[i]=rows[i] with{State=rows[i].State+"；"+(docs[0].Iptc?.ReadState??"原始IPTC来源未读取")};
         return rows.Select(row=>{
             if(!row.HasFullDateDisplay)return row;
@@ -184,22 +204,23 @@ public static class MetadataInspector
             }catch(ArgumentException){return row;}
         }).ToArray();
         void Add(string section,string name,string role,string tag,bool isCommon) {
-            var values=docs.Select(d=>d.Inspection?.FirstOrDefault(v=>v.Role==role&&v.Tag==tag)?.Value).ToArray();var present=values.Where(v=>v is not null).ToArray();
-            string state=docs.Any(d=>d.InspectionError.Length>0)?"过期快照／读取失败":docs.Any(d=>d.Inspection is null)?"未读":present.Length!=docs.Count||present.Distinct(StringComparer.Ordinal).Count()>1?"混合值":"已读";
-            bool mixed=present.Length!=docs.Count||present.Distinct(StringComparer.Ordinal).Count()>1;
-            string value=mixed?$"混合值（{present.Length}/{docs.Count}已读）":present.FirstOrDefault()??"";
+            var present=valuesBySource[(role,tag)];
+            string first=present.Values.First();
+            bool mixed=present.Count!=docs.Count||present.Values.Any(v=>v!=first);
+            string state=failed?"过期快照／读取失败":unread?"未读":mixed?"混合值":"已读";
+            string value=mixed?$"混合值（{present.Count}/{docs.Count}已读）":first;
             if(state=="已读"&&value.Length==0)state="空值";
             bool writable=docs.Count>0&&docs.All(d=>MetadataFields.CanEdit(d,tag)&&role==(d.SidecarPath is not null?"旁车XMP":d.FileType=="XMP"?"独立XMP":"原图"))&&tag.Split(':').Length==2&&PhotoDocument.EditableTags.Contains(tag)&&!tag.Contains(":GPS",StringComparison.Ordinal);
             bool TargetRole(PhotoDocument d)=>role==(d.SidecarPath is not null?"旁车XMP":d.FileType=="XMP"?"独立XMP":"原图");
             bool draft=docs.Any(d=>TargetRole(d)&&d.Draft.ContainsKey(tag));
             if(draft) {
-                var current=docs.Select(d=>TargetRole(d)?d.Value(tag):d.Inspection?.FirstOrDefault(v=>v.Role==role&&v.Tag==tag)?.Value??"").ToArray();
+                var current=docs.Select((d,i)=>TargetRole(d)?d.Value(tag):present.GetValueOrDefault(i,"")).ToArray();
                 value=current.Distinct(StringComparer.Ordinal).Count()==1?current[0]:$"混合值（{current.Count(v=>v.Length>0)}/{docs.Count}有值）";
-                if(!docs.Any(d=>d.InspectionError.Length>0))state=current.Distinct(StringComparer.Ordinal).Count()>1?"混合值":value.Length==0?"缺失":"已读";
+                if(!failed)state=current.Distinct(StringComparer.Ordinal).Count()>1?"混合值":value.Length==0?"缺失":"已读";
             }
             rows.Add(new(section,name,role+" / "+tag,value,state,isCommon,writable,writable?tag:null){HasDraft=draft,ReadOnlyReason=writable?"":!docs.All(TargetRole)?"该显示来源不是当前实际写入目标；不跨来源暗写":tag.Split(':').Length>2?"重复或Copy来源不能推断写入目标":ReadonlyReason(tag)});
         }
-        string ReadonlyReason(string tag)=>docs.Any(d=>d.InspectionError.Length>0)?"来源读取失败或过期，不能写入":tag=="File:MDItemUserTags"?"Finder标签本体属于Mac平台功能":tag.StartsWith("File:",StringComparison.Ordinal)||tag is "System:FileName" or "System:Directory"?"文件身份及路径只读；重命名使用独立工作区":tag.Contains(":GPS",StringComparison.Ordinal)?"定位由地图完整成组操作处理":!PhotoDocument.EditableTags.Contains(tag)?"此精确字段不在开放写入目录":"当前选择的格式、旁车关系、编码或精确来源不具备共同写入资格";
+        string ReadonlyReason(string tag)=>failed?"来源读取失败或过期，不能写入":tag=="File:MDItemUserTags"?"Finder标签本体属于Mac平台功能":tag.StartsWith("File:",StringComparison.Ordinal)||tag is "System:FileName" or "System:Directory"?"文件身份及路径只读；重命名使用独立工作区":tag.Contains(":GPS",StringComparison.Ordinal)?"定位由地图完整成组操作处理":!PhotoDocument.EditableTags.Contains(tag)?"此精确字段不在开放写入目录":"当前选择的格式、旁车关系、编码或精确来源不具备共同写入资格";
     }
     public static int PendingFields(PhotoDocument doc)=>doc.Draft.Keys.Count(t=>!t.StartsWith("XMP-exif:GPS",StringComparison.Ordinal))+(doc.Draft.Keys.Any(t=>t.StartsWith("XMP-exif:GPS",StringComparison.Ordinal))?1:0);
     public static string Counts(IEnumerable<PhotoDocument> photos)

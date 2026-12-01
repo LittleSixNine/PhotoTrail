@@ -1,3 +1,7 @@
+## Resultados da importação · 2026-12-02
+
+A importação verifica se o conteúdo corresponde à extensão. Ao concluir ou cancelar, a barra de status mostra quantas fotos foram aceitas. Em caso de erro, abra **Detalhes da importação** para ver os arquivos afetados e os motivos.
+
 ## Nova interface do Windows · 2026-12-01
 
 A foto selecionada aparece acima dos campos de metadados. Os ícones da lista indicam leitura concluída, rascunho, somente leitura e erro. A seleção é mantida em janelas estreitas. No mapa, os controles de localização ficam abaixo da foto. Ao renomear, o esquema ativo aparece ao lado dos nomes originais e previstos.

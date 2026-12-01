@@ -10871,6 +10871,15 @@
     "es": "Formato de coordenadas",
     "pt-BR": "Formato de coordenadas"
   },
+  "导入详情": {
+    "zh-Hans": "导入详情",
+    "en": "Import details",
+    "zh-Hant": "匯入詳情",
+    "ja": "読み込みの詳細",
+    "ko": "가져오기 세부 정보",
+    "es": "Detalles de importación",
+    "pt-BR": "Detalhes da importação"
+  },
   "坐标详情": {
     "zh-Hans": "坐标详情",
     "en": "Coordinate Details",

@@ -656,7 +656,7 @@ public partial class MainWindow : Window
         photoSearch = PhotoSearch.Text; photoFilter = PhotoFilter.SelectedIndex; photoSort = PhotoSort.SelectedIndex;
         if(!restoringSettings && !settings.PhotoSort[0].Equals(sortOptions[photoSort])){settings=settings with{Sorts=[sortOptions[photoSort]]};SaveSettings();}
         ApplyPhotoView();
-        RefreshSelection(); Status.Text = L10n.Message(L10n.Text("列表已更新；隐藏照片与草稿仍保留在会话中。"));
+        Status.Text = L10n.Message(L10n.Text("列表已更新；隐藏照片与草稿仍保留在会话中。"));
     }
     private void RefreshPhotoCount() { RefreshM1Shell(); PhotoCount.Text = L10n.Message(L10n.Format("显示{0}／总计{1}；草稿{2}",Photos.Items.Count,photos.Count,photos.Count(row => row.Document.Draft.Count > 0))); }
     private void RefreshSelection()
@@ -687,8 +687,11 @@ public partial class MainWindow : Window
             M1Format("SourceSummary",selected.Count(p=>p.Document.SidecarPath is null&&p.Document.FileType!="XMP"),selected.Count(p=>p.Document.SidecarPath is not null||p.Document.FileType=="XMP"))+
             (selected.Length==1?"\n"+selected[0].Name:"")+(editable?"":"\n"+M1Text("ReadonlyReason"));
         RefreshM2SelectionSummary();
-        foreach(var field in Fields)field.Apply.IsEnabled=field.Value.IsEnabled=selected.Length>0&&selected.All(p=>MetadataFields.CanEdit(p.Document,field.Tag));
-        if(busy||preserveBatchEditor){fillingEditor=false;return;}
+        if(busy||preserveBatchEditor)
+        {
+            foreach(var field in Fields)field.Apply.IsEnabled=field.Value.IsEnabled=selected.Length>0&&selected.All(p=>MetadataFields.CanEdit(p.Document,field.Tag));
+            fillingEditor=false;return;
+        }
         foreach (var (tag, apply, value) in Fields)
         {
             var allowed=selected.Length>0&&selected.All(p=>MetadataFields.CanEdit(p.Document,tag));
@@ -700,7 +703,6 @@ public partial class MainWindow : Window
             value.Text = values.Length == 1 ? values[0] : ""; apply.IsChecked = false;
         }
         CaptureEditorBaseline();
-        RefreshInspector();
         fillingEditor = false;
         RefreshComparison();
         _ = RefreshPhotoPreviewAsync();

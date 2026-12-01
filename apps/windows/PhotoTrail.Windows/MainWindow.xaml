@@ -111,7 +111,12 @@
    </StackPanel>
   </DockPanel>
   <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" MaxHeight="64" HorizontalScrollBarVisibility="Disabled" x:Name="M1StatusHost">
-   <TextBlock x:Name="Status" Style="{StaticResource Workspace.Secondary}" Text="{DynamicResource L.A3E88EDA06284005}" TextWrapping="Wrap" Margin="16,5" />
+   <StackPanel>
+    <TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Workspace.Secondary}" Text="{DynamicResource L.A3E88EDA06284005}" TextWrapping="Wrap" Margin="16,5" />
+    <Expander x:Name="LastImportDetails" Margin="16,0,16,4" Visibility="Collapsed">
+     <TextBlock x:Name="LastImportErrors" TextWrapping="Wrap" Margin="18,3,4,4" />
+    </Expander>
+   </StackPanel>
   </ScrollViewer>
   <TabControl x:Name="WorkspaceTabs" SelectedIndex="0" SelectionChanged="MapSelected" Grid.Row="2" BorderThickness="0" Padding="0">
    <TabControl.Template>

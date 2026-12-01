@@ -9,13 +9,14 @@ public partial class MainWindow
 {
     // Preserve the old top-level track import of drop/CLI folders; photo recursion is independent.
     static Task<string[]> LegacyTrackInputsAsync(IEnumerable<string> paths)=>Task.Run(()=>paths.SelectMany(path=>Directory.Exists(path)&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)==0?Directory.EnumerateFiles(path).Where(IsTrack):IsTrack(path)?new[]{path}:Array.Empty<string>()).Take(ImportQueue.MaximumFiles).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
-    CancellationTokenSource? importCancellation;ImportQueue? importQueue;bool importPaused,importRunning;int importAccepted,importRead,importReadFailures,importReading;bool importPairing;DispatcherTimer? importTimer;
+    CancellationTokenSource? importCancellation;ImportQueue? importQueue;bool importPaused,importRunning;int importAccepted,importRead,importReading;bool importPairing;DispatcherTimer? importTimer;
     double importEnumerationMs,importMetadataMs,importAcceptanceMs,firstThumbnailMs=-1;long importStartTicks;
     internal record PhotoDisplayGroup(long Id,string Label);
     private async Task ImportAsync(IEnumerable<string> paths)
     {
         if(importRunning||busy){ImportProgress.Text=L10n.Text("已有任务运行；本次新导入未加入，请等待安全结束。");return;}var inputs=paths.Where(p=>!p.StartsWith("--",StringComparison.Ordinal)).ToArray();if(inputs.Length==0)return;
-        var known=photos.Select(r=>r.Document.FilePath).ToArray();var remembered=photos.Where(r=>r.PhysicalIdentity is not null).ToDictionary(r=>r.Document.FilePath,r=>r.PhysicalIdentity!,StringComparer.OrdinalIgnoreCase);var recursive=settings.RecursiveImport;importPairing=settings.PairImport;importRunning=true;importPaused=false;importAccepted=importRead=importReadFailures=0;
+        var known=photos.Select(r=>r.Document.FilePath).ToArray();var remembered=photos.Where(r=>r.PhysicalIdentity is not null).ToDictionary(r=>r.Document.FilePath,r=>r.PhysicalIdentity!,StringComparer.OrdinalIgnoreCase);var recursive=settings.RecursiveImport;importPairing=settings.PairImport;importRunning=true;importPaused=false;importAccepted=importRead=importReading=0;
+        LastImportDetails.IsExpanded=false;LastImportDetails.Visibility=Visibility.Collapsed;LastImportErrors.Text="";ImportProgress.ToolTip=null;
         importCancellation=new();var token=importCancellation.Token;using var queue=new ImportQueue();importQueue=queue;
         var clock=System.Diagnostics.Stopwatch.StartNew();importStartTicks=System.Diagnostics.Stopwatch.GetTimestamp();firstThumbnailMs=-1;importMetadataMs=importAcceptanceMs=0;var exif=Interlocked.Read(ref ExifToolClient.RequestCount);var dates=Interlocked.Read(ref DateAdapter.StartedProcesses);
         importTimer=new DispatcherTimer(TimeSpan.FromMilliseconds(100),DispatcherPriority.Background,(_,_)=>RefreshImportProgress(),Dispatcher);importTimer.Start();ReadButton.IsEnabled=FolderButton.IsEnabled=false;ImportPause.IsEnabled=true;
@@ -27,11 +28,11 @@ public partial class MainWindow
                 importReading=batch.Length;var readClock=System.Diagnostics.Stopwatch.StartNew();var readings=await PhotoDocument.LoadBatchAsync(tool,batch.Select(s=>s.Path).ToArray(),CancellationToken.None,inspect:true);importMetadataMs+=readClock.Elapsed.TotalMilliseconds;importReading=0;importRead+=readings.Count;
                 while(importPaused||busy){queue.Paused=true;await Task.Delay(30,token);}token.ThrowIfCancellationRequested();
                 var acceptClock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<readings.Count;i++){
-                    var reading=readings[i];if(reading.Document is not {} doc){importReadFailures++;queue.Error(Path.GetFileName(reading.FilePath)+"："+reading.Error,false);continue;}
-                    try{await Task.Run(()=>batch[i].RequireCurrent(),token);await doc.EnsureUnchangedAsync(token);if(doc.InspectionError.Length>0||doc.DateReadFailure.Length>0)throw new IOException(L10n.Text("完整来源／共享日期尚未准备成功，未接纳。"));if(!ImportSource.Types.Values.Contains(doc.FileType))throw new IOException(L10n.Text("实际内容类型与候选扩展名不一致，未接纳。"));
+                    var reading=readings[i];if(reading.Document is not {} doc){queue.Error(Path.GetFileName(reading.FilePath)+"："+reading.Error,false);continue;}
+                    try{await Task.Run(()=>batch[i].RequireCurrent(),token);await doc.EnsureUnchangedAsync(token);if(doc.InspectionError.Length>0||doc.DateReadFailure.Length>0)throw new IOException(L10n.Text("完整来源／共享日期尚未准备成功，未接纳。"));if(!ImportSource.Types.TryGetValue(Path.GetExtension(doc.FilePath),out var expected)||doc.FileType!=expected)throw new IOException(L10n.Text("实际内容类型与候选扩展名不一致，未接纳。"));
                         while(busy)await Task.Delay(30,token);token.ThrowIfCancellationRequested();batch[i].RequireCurrent();if(photos.Any(r=>r.Document.FilePath.Equals(doc.FilePath,StringComparison.OrdinalIgnoreCase))){queue.Skipped++;continue;}
                         var row=new PhotoRow(doc){PairEligible=importPairing,PhysicalIdentity=batch[i].Identity};photos.Add(row);importAccepted++;
-                    }catch(OperationCanceledException){throw;}catch(Exception error)when(error is IOException or UnauthorizedAccessException or ArgumentException){importReadFailures++;queue.Error(Path.GetFileName(doc.FilePath)+"："+error.Message,false);}
+                    }catch(OperationCanceledException){throw;}catch(Exception error)when(error is IOException or UnauthorizedAccessException or ArgumentException){queue.Error(Path.GetFileName(doc.FilePath)+"："+error.Message,false);}
                 }
                 RefreshPhotoCount();SyncPhotoStrip();importAcceptanceMs+=acceptClock.Elapsed.TotalMilliseconds;
             }
@@ -45,8 +46,16 @@ public partial class MainWindow
         if(!busy&&!InspectorHasInput()&&Photos.SelectedIndex<0&&photos.Count>0)Photos.SelectedIndex=0;
         foreach(var row in photos)if(queue.KnownFailures.TryGetValue(row.Document.FilePath,out var error))row.Document.InspectionError="来源重新核对失败，旧快照保留："+error;
         if(!busy&&!InspectorHasInput())RefreshSelection();else RefreshPhotoCount();_ = PostPhotosAsync();
-        ImportProgress.Text=L10n.Format("{0}：发现{1}，已读{2}，接纳{3}，跳过{4}，目录失败{5}，文件失败{6}；未接纳{7}。已接纳与原草稿保留。",(cancelled?L10n.Text("已取消"):L10n.Text("准备结束")),queue.Discovered,importRead,importAccepted,queue.Skipped,queue.DirectoryFailures,queue.FileFailures,Math.Max(0,queue.Discovered-importAccepted-importReadFailures));
-        ImportProgress.ToolTip=string.Join("\n",queue.Errors);if(!busy)Status.Text=L10n.Message(L10n.Text("导入准备已结束；未修改原件、已有输入或草稿。"));
+        ImportProgress.Text=L10n.Format("{0}：发现{1}，已读{2}，接纳{3}，跳过{4}，目录失败{5}，文件失败{6}；未接纳{7}。已接纳与原草稿保留。",(cancelled?L10n.Text("已取消"):L10n.Text("准备结束")),queue.Discovered,importRead,importAccepted,queue.Skipped,queue.DirectoryFailures,queue.FileFailures,Math.Max(0,queue.Discovered-importAccepted));
+        var errors=string.Join("\n",queue.Errors);
+        ImportProgress.ToolTip=errors;
+        if(!busy)Status.Text=ImportProgress.Text+(queue.Errors.Count>0?"\n"+queue.Errors[0]:"");
+        if(queue.Errors.Count>0 || (busy&&cancelled))
+        {
+            LastImportDetails.Header=L10n.Text("导入详情");
+            LastImportErrors.Text=ImportProgress.Text+(errors.Length>0?"\n"+errors:"");
+            LastImportDetails.Visibility=Visibility.Visible;
+        }
     }
     void RefreshImportProgress()
     {

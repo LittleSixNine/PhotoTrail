@@ -80,7 +80,10 @@ public sealed class PhotoDocument
     }
     internal void ReplaceDraft(IReadOnlyDictionary<string,string> state) { draft.Clear();foreach(var pair in state)draft.Add(pair.Key,pair.Value);mapDraftFields.RemoveWhere(t=>!draft.ContainsKey(t));if(!draft.TryGetValue("XMP-exif:GPSLatitude",out var lat)||lat.Length>0||!draft.TryGetValue("XMP-exif:GPSLongitude",out var lon)||lon.Length>0)ClearLocationRequested=false; }
     internal void NotifyDraftChanged()=>ChangedDraft();
-    public string FileType => Embedded.TryGetProperty("File:FileType", out var type) ? type.ToString() : "";
+    public string FileType {get;}
+    readonly HashSet<string> duplicateEmbeddedTags;
+    readonly HashSet<string>? duplicateSidecarTags;
+    internal bool HasDuplicateTag(string tag,bool xmp)=>(xmp?duplicateSidecarTags??duplicateEmbeddedTags:duplicateEmbeddedTags).Contains(tag);
     public bool CanEdit => InspectionError.Length==0 && (FileType is "JPEG" or "XMP" || (SidecarPath is not null &&
         FileType is "DNG" or "TIFF" or "HEIC" or "PNG" or "ARW" or "NEF" or "RAF" or "CR2" or "CR3" or "RW2" or "ORF" or "PEF"));
 
@@ -95,7 +98,23 @@ public sealed class PhotoDocument
     }
 
     private PhotoDocument(string file, string? sidecar, JsonElement embedded, JsonElement? metadata, string hash, string? sidecarHash)
-    { FilePath = file; SidecarPath = sidecar; Embedded = embedded; Sidecar = metadata; SourceHash = hash; SidecarHash = sidecarHash; }
+    {
+        FilePath=file;SidecarPath=sidecar;Embedded=embedded;Sidecar=metadata;SourceHash=hash;SidecarHash=sidecarHash;
+        FileType=embedded.TryGetProperty("File:FileType",out var type)?type.ToString():"";
+        duplicateEmbeddedTags=DuplicateTags(embedded);
+        duplicateSidecarTags=metadata is {} xmp?DuplicateTags(xmp):null;
+    }
+    static HashSet<string> DuplicateTags(JsonElement source)
+    {
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        var duplicates=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var property in source.EnumerateObject())
+        {
+            var name=property.Name;
+            if(!seen.Add(name))duplicates.Add(name);
+        }
+        return duplicates;
+    }
 
     public static async Task<PhotoDocument> LoadAsync(ExifToolClient client, string file, CancellationToken cancellation = default, bool inspect = false)
     {

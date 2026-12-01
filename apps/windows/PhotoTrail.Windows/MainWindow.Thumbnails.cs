@@ -42,7 +42,21 @@ public partial class MainWindow
             version.RequireCurrent();return image;
         },token);if(firstThumbnailMs<0)firstThumbnailMs=System.Diagnostics.Stopwatch.GetElapsedTime(importStartTicks).TotalMilliseconds;return result;
     }
-    void SyncPhotoStrip(){if(PhotoStrip is null)return;syncingPhotoStrip=true;try{PhotoStrip.SelectedItems.Clear();foreach(var row in Selected)if(PhotoStrip.Items.Contains(row))PhotoStrip.SelectedItems.Add(row);}finally{syncingPhotoStrip=false;}}
+    void SyncPhotoStrip()
+    {
+        if(PhotoStrip is null)return;
+        syncingPhotoStrip=true;
+        try
+        {
+            var selected=Selected;
+            // Both controls display the same filtered collection view.
+            if(selected.Length==PhotoStrip.Items.Count){PhotoStrip.SelectAll();return;}
+            if(PhotoStrip.SelectedItems.Cast<PhotoRow>().SequenceEqual(selected))return;
+            PhotoStrip.UnselectAll();
+            foreach(var row in selected)PhotoStrip.SelectedItems.Add(row);
+        }
+        finally{syncingPhotoStrip=false;}
+    }
     void StripSelected(object sender,SelectionChangedEventArgs e)
     {
         if(syncingPhotoStrip||busy)return;var selected=PhotoStrip.SelectedItems.Cast<PhotoRow>().ToArray();fillingEditor=true;try{Photos.SelectedItems.Clear();foreach(var row in selected)if(Photos.Items.Contains(row))Photos.SelectedItems.Add(row);}finally{fillingEditor=false;}stripSelectionChange=true;try{PhotoSelected(Photos,new SelectionChangedEventArgs(SelectorEvent(),e.RemovedItems,e.AddedItems));}finally{stripSelectionChange=false;SyncPhotoStrip();}

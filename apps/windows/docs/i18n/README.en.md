@@ -1,3 +1,7 @@
+## Import feedback · 2026-12-02
+
+Import checks each file against its extension. The status bar shows how many photos were accepted when an import completes or is cancelled. Expand **Import details** after a failure to see the affected files.
+
 ## Windows workspace redesign · 2026-12-01
 
 The metadata workspace shows the selected photo above its fields. A check, pencil, lock or warning identifies the state of each photo. Search and selection remain available in compact windows. The map groups location controls below the preview. The rename workspace places the active scheme beside the original and proposed names.

@@ -1,3 +1,7 @@
+## Resultados de importación · 2026-12-02
+
+La importación comprueba que el contenido corresponda a la extensión. Al terminar o cancelar, la barra de estado muestra cuántas fotos se aceptaron. Si hay errores, abre **Detalles de importación** para ver los archivos afectados y las causas.
+
 ## Nuevo diseño del espacio de trabajo de Windows · 2026-12-01
 
 La foto seleccionada aparece sobre los campos de metadatos. Los iconos de la lista distinguen lectura correcta, borrador, solo lectura y error. La selección se conserva en ventanas estrechas. En el mapa, los controles de ubicación aparecen bajo la foto. Al renombrar, el esquema activo se muestra junto a los nombres originales y previstos.

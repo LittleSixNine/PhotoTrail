@@ -34,13 +34,18 @@ internal static class MetadataFields
     internal static bool CanEdit(PhotoDocument doc,string tag) {
         if(!PhotoDocument.EditableTags.Contains(tag)||!doc.CanStage||doc.InspectionError.Length>0)return false;
         if(MetadataIptc.Fields.TryGetValue(tag,out var iptc)&&(doc.Iptc is null||doc.Iptc.Error.Length>0||!iptc.List&&doc.Iptc.Records.Count(r=>r.Record==2&&r.Id==iptc.Dataset)>1))return false;
-        var source=tag.StartsWith("XMP-",StringComparison.Ordinal)?doc.Sidecar??doc.Embedded:doc.Embedded;
-        var targets=DateGroups.TryGetValue(tag,out var components)?components:[tag];
-        if(targets.Any(t=>source.EnumerateObject().Count(v=>v.Name==t)>1))return false;
+        bool xmp=tag.StartsWith("XMP-",StringComparison.Ordinal);
+        if(DateGroups.TryGetValue(tag,out var components)?components.Any(t=>doc.HasDuplicateTag(t,xmp)):doc.HasDuplicateTag(tag,xmp))return false;
         var role=doc.SidecarPath is not null?"旁车XMP":doc.FileType=="XMP"?"独立XMP":"原图";
         // CopyN may disambiguate names across different families; only repeated exact-family targets are ambiguous.
-        if(doc.Inspection?.Count(v=>v.Canonical==tag&&v.Role==role)>1)return false;
-        return tag.StartsWith("XMP-",StringComparison.Ordinal)||doc.FileType=="JPEG"&&doc.SidecarPath is null&&!doc.NewSidecarEditing;
+        bool found=false;
+        foreach(var entry in doc.Inspection??[])
+        {
+            if(entry.Role!=role || (entry.Tag!=tag && (entry.Tag.Length<=tag.Length || entry.Canonical!=tag)))continue;
+            if(found)return false;
+            found=true;
+        }
+        return xmp||doc.FileType=="JPEG"&&doc.SidecarPath is null&&!doc.NewSidecarEditing;
     }
     internal static void Require(PhotoDocument doc,IReadOnlyDictionary<string,string> changes) {
         PhotoDocument.ValidateChanges(changes);

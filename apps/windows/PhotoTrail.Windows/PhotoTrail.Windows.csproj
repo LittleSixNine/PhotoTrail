@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.5.10-win.workspace.20261201</Version>
-    <FileVersion>0.5.10.7</FileVersion>
+    <Version>0.5.10-win.fix.20261202</Version>
+    <FileVersion>0.5.10.8</FileVersion>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

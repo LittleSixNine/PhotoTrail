@@ -23,6 +23,13 @@ static class InspectorChecks
   var common=MetadataInspector.DefaultCommon.ToHashSet();var rows=MetadataInspector.Rows([doc],common);
   Check(MetadataInspector.Standard.Length==73&&MetadataInspector.Standard.Select(f=>f.Section).Distinct().Count()==11,"fixed-11-groups-73-directory");
   Check(common.Count==24,"fixed-default-24");
+  using var repeated=JsonDocument.Parse("""{"File:FileType":"JPEG","XMP-dc:Title":"one","XMP-dc:Title":"two","ExifIFD:SubSecTimeOriginal":"1","ExifIFD:SubSecTimeOriginal":"2"}""");
+  var ambiguous=(PhotoDocument)ctor.Invoke(["duplicates.jpg",null,repeated.RootElement.Clone(),null,"sha",null]);
+  Check(!MetadataFields.CanEdit(ambiguous,"XMP-dc:Title")&&!MetadataFields.CanEdit(ambiguous,"Composite:SubSecDateTimeOriginal"),"duplicate-source-and-date-components-readonly");
+  Check(!MetadataFields.CanEdit(doc,"IFD0:Make"),"copy-in-same-role-blocks-original-edit");
+  var second=Doc();second.Inspection=[new("原图","XMP-dc:Title","second")];
+  var mixed=MetadataInspector.Rows([doc,second],common);
+  Check(mixed.Single(r=>r.Tag=="原图 / XMP-dc:Title").Value=="混合值（2/2已读）"&&mixed.Single(r=>r.Tag=="旁车XMP / XMP-tiff:Make").Value=="混合值（1/2已读）","mixed-values-preserve-source-role-and-presence");
   foreach(string tag in common)Check(rows.Any(r=>r.IsCommon&&((r.Tag.Contains(" / ")&&MetadataInspector.Matches(tag,r.Tag.Split(" / ")[1]))||r.Tag==tag)),"common-map-"+tag);
   Check(rows.Count(r=>r.Tag.EndsWith(":Make"))==4,"namespace-role-copy-not-merged");
   Check(rows.Single(r=>r.Tag.Contains("Copy1:Make")).CanEdit==false,"copy-is-readonly");
