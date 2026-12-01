@@ -422,11 +422,13 @@ extension SaveHelper {
                 metadata = regionSnapshot.published
                 let writeInterval = signposter.beginInterval("WriteMetadata", id: signposter.makeSignpostID())
                 let frozenMetadata = regionSnapshot.writing
+                let writeDate = frozenMetadata.dateTimeCreated != (originals[id] ?? nil)?.dateTimeCreated
                 var failure: String?
                 let outcome = await saveThenTag(
                     save: {
                         try regionSnapshot.validate()
-                        try await sandbox.saveChanges(from: frozenMetadata, timeZone: timeZone)
+                        try await sandbox.saveChanges(from: frozenMetadata, timeZone: timeZone,
+                                                      writeDate: writeDate)
                     },
                     tag: tagFiles ? { try await sandbox.setTag(name: tagName) } : nil,
                     onFailure: { failure = $0.localizedDescription })

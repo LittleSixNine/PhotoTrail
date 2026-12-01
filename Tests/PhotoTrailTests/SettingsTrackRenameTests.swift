@@ -20,6 +20,44 @@ struct SettingsTrackRenameTests {
         #expect(SettingsPreferences.photoSort(defaults: defaults)[0].keyPath == \ImageData.name)
     }
 
+    @Test @MainActor func capturedSortUsesInstantsAndRespectsCameraZone() {
+        func image(_ name: String, _ stamp: String) -> ImageData {
+            var metadata = Metadata(source: .copy)
+            metadata.dateTimeCreated = stamp
+            return ImageData(metadata: metadata, name: name)
+        }
+        let a = image("A", "2026:12:01 08:30:00.125+08:00")
+        let b = image("B", "2026:12:01 01:00:00Z")
+        let c = image("C", "2026:12:01 07:00:00")
+        var state = PhotoTrailState()
+        state.timeZone = .gmt
+        state.imageData = [c, b, a]
+        state.selection = [a.id, b.id, c.id]
+        let store = Store(initialState: state, reduce: PhotoTrailReducer())
+        store.send(.sortOrderChanged([KeyPathComparator(\ImageData.metadata.timestamp)]))
+        #expect(store.imageData.map(\.name) == ["A", "B", "C"])
+        store.send(.timeZoneChanged(TimeZone(secondsFromGMT: 8 * 3600)!))
+        #expect(store.imageData.map(\.name) == ["C", "A", "B"])
+        store.send(.sortOrderChanged([KeyPathComparator(\ImageData.metadata.timestamp, order: .reverse)]))
+        #expect(PhotoListProjection().selected(store.state).map(\.name) == ["B", "A", "C"])
+    }
+
+    @Test @MainActor func changingSelectionDiscardsLateTrackMatch() async throws {
+        var state = PhotoTrailState(forPreview: true)
+        let photos = state.imageData.filter { $0.updatable && $0.pairedID == nil }
+        let a = try #require(photos.first)
+        let b = try #require(photos.dropFirst().first)
+        state.selection = [a.id]
+        let store = Store(initialState: state, reduce: PhotoTrailReducer())
+        let job = LocationHelper.locationFromTrack(store, extendedTime: 5)
+        store.send(.selectionChanged([b.id]), undoable: false)
+        await job.value
+        #expect(store.selection == [b.id] && store.trackMatches.isEmpty)
+        let original = store[a.id].metadata
+        store.send(.applyTrackMatches)
+        #expect(store[a.id].metadata == original)
+    }
+
     @Test func filteredBlockMovementPreservesHiddenPositions() {
         let full = ["A", "hidden", "B", "C", "D"]
         #expect(RenameFileOrder.moving(["C", "D"], before: "A", visible: ["A", "B", "C", "D"], full: full) == ["C", "hidden", "D", "A", "B"])

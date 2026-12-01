@@ -65,7 +65,7 @@ final class MetadataPresetSession: Identifiable {
         guard !busy, isValid, !store.imageData.isEmpty, !store.saveInProgress,
               !store.renameInProgress, !store.importProgress.isActive else { return }
         let selectedScope = onlySelected ? store.selection : nil
-        let images = targets(scope(in: store.state)).sorted(using: store.sortOrder)
+        let images = store.state.ordered(targets(scope(in: store.state)))
         guard !images.isEmpty else { return }
         queue.synchronize(store.imageData)
         let cards = activeCards

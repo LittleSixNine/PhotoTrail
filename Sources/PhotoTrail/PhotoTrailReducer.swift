@@ -234,12 +234,16 @@ struct PhotoTrailReducer: Reducer, Sendable {
                 }
             }
 
+        case .trackMatchStarted(let id):
+            newState.trackMatchRequestID = id
+            newState.trackMatches = []
+
         case .locationFromTrack(let updates):
-            let photoIDs = Set(state.imageData.map(\.id))
+            let photoIDs = state.selection.intersection(state.imageData.map(\.id))
             newState.trackMatches = updates.filter { photoIDs.contains($0.id) }
 
         case .applyTrackMatches:
-            for entry in state.trackMatches where entry.status == .matched && entry.coords != nil && state[entry.id].updatable
+            for entry in state.trackMatches where state.selection.contains(entry.id) && entry.status == .matched && entry.coords != nil && state[entry.id].updatable
                 && !state[entry.id].livePairReadOnly && !state[entry.id].livePhotoAmbiguous {
                 update(&newState, id: entry.id,
                        location: entry.coords, elevation: entry.elevation)
@@ -371,10 +375,10 @@ struct PhotoTrailReducer: Reducer, Sendable {
 
         case .sortOrderChanged(let comparator):
             newState.sortOrder = comparator
-            newState.imageData.sort(using: comparator)
+            newState.imageData = newState.ordered(newState.imageData)
 
         case .sortUsingCurrentComparator:
-            newState.imageData.sort(using: newState.sortOrder)
+            newState.imageData = newState.ordered(newState.imageData)
 
         case .terminateRequest:
             newState.unsavedChanges = false
@@ -384,10 +388,27 @@ struct PhotoTrailReducer: Reducer, Sendable {
 
         case .timeZoneChanged(let newTimeZone):
             newState.timeZone = newTimeZone
+            if newState.sortOrder.contains(where: { $0.keyPath == \ImageData.metadata.timestamp }) {
+                newState.imageData = newState.ordered(newState.imageData)
+            }
 
         case .toggleLogWindow:
             newState.showLogWindow.toggle()
 
+        }
+
+        if state.trackMatchRequestID != nil {
+            let inputsChanged: Bool
+            switch event {
+            case .newThumbnail: inputsChanged = false
+            default:
+                inputsChanged = newState.imageRevision != state.imageRevision || newState.selection != state.selection
+                    || newState.timeZone != state.timeZone || newState.gpxTracks != state.gpxTracks
+            }
+            if inputsChanged {
+                newState.trackMatchRequestID = nil
+                newState.trackMatches = []
+            }
         }
 
         // update the window document edited indicator when the

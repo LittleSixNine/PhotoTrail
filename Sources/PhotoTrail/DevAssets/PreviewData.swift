@@ -34,7 +34,7 @@ extension PhotoTrailState {
             imageData.append(item)
         }
         linkPairedImages()
-        imageData.sort(using: sortOrder)
+        imageData = ordered(imageData)
         if let track = previewTrack() {
             gpxTracks.append(track)
         }

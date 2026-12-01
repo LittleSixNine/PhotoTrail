@@ -182,6 +182,8 @@ enum LocationHelper {
                                   extendedTime: Double,
                                   overwriteExisting: Bool = false,
                                   tracks: [GpxTrackLog]? = nil) -> Task<Void, Never> {
+        let requestID = UUID()
+        store.send(.trackMatchStarted(requestID), undoable: false)
         var locations: [LocationById] = []
         let timeZone = store.timeZone
 
@@ -206,7 +208,7 @@ enum LocationHelper {
             let updatedLocations = await Self.locations(for: locations,
                                                         extendedTime: extendedTime,
                                                         tracks: matchingTracks)
-            guard store.gpxTracks == frozenTracks else { return }
+            guard store.trackMatchRequestID == requestID else { return }
             store.send(.locationFromTrack(updatedLocations),
                        undoable: false)
         }

@@ -54,6 +54,7 @@ enum PhotoTrailEvent: Equatable {
     case locationForImageChanged(ImageData.ID, Coords)
     case locationFromPhoto(Coords, Double?)
     case confirmedWGS84Location(Coords)
+    case trackMatchStarted(UUID)
     case locationFromTrack([LocationHelper.LocationById])
     case applyTrackMatches
     case mainWindowChange(NSWindow?)
@@ -138,6 +139,7 @@ extension PhotoTrailEvent: CustomStringConvertible {
         case .locationForImageChanged: "locationForImageChanged"
         case .locationFromPhoto: "locationFromPhoto"
         case .confirmedWGS84Location: "confirmedWGS84Location"
+        case .trackMatchStarted: "trackMatchStarted"
         case .locationFromTrack: "locationFromTrack"
         case .applyTrackMatches: "applyTrackMatches"
         case .mainWindowChange: "mainWindowChange"

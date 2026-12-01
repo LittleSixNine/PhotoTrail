@@ -3,6 +3,7 @@ import Coords
 import GpxTrackLog
 import ImageData
 import Imagetool
+import Metadata
 import OSLog
 import SwiftUI
 
@@ -60,6 +61,35 @@ struct PhotoTrailState {
         return nil
     }
     var sortOrder = SettingsPreferences.photoSort()
+
+    // SwiftUI stores the column key paths. Resolve capture times once per batch
+    // so comparisons use absolute instants, including the selected camera zone.
+    func ordered(_ images: [ImageData]) -> [ImageData] {
+        guard sortOrder.contains(where: { $0.keyPath == \ImageData.metadata.timestamp }) else {
+            return images.sorted(using: sortOrder)
+        }
+        let parser = Metadata.CaptureDateParser(timeZone: timeZone)
+        var dates = [ImageData.ID: Date]()
+        for image in images { dates[image.id] = image.metadata.dateTimeCreated.flatMap { parser.parse($0)?.date } }
+        return images.sorted { lhs, rhs in
+            for comparator in sortOrder {
+                let result: ComparisonResult
+                if comparator.keyPath == \ImageData.metadata.timestamp {
+                    switch (dates[lhs.id], dates[rhs.id]) {
+                    case let (a?, b?): result = a.compare(b)
+                    case (nil, _?): result = .orderedAscending
+                    case (_?, nil): result = .orderedDescending
+                    case (nil, nil): result = .orderedSame
+                    }
+                    if result != .orderedSame { return result == (comparator.order == .forward ? .orderedAscending : .orderedDescending) }
+                } else {
+                    let comparison = comparator.compare(lhs, rhs)
+                    if comparison != .orderedSame { return comparison == .orderedAscending }
+                }
+            }
+            return false
+        }
+    }
     var unsavedChanges = false
 
     // Search exists for items in the Image Table and locations
@@ -86,6 +116,7 @@ struct PhotoTrailState {
     var gpxTracks: [GpxTrackLog] = []
     var gpxGoodFileNames: [String] = []
     var gpxBadFileNames: [String] = []
+    var trackMatchRequestID: UUID?
     var trackMatches: [LocationHelper.LocationById] = []
 
     // image save/update variables

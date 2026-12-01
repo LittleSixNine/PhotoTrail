@@ -17,6 +17,7 @@ struct FavoriteLocationTests {
         state.imageData = [first, second]
         state[first.id].pairedID = second.id
         state[second.id].pairedID = first.id
+        state.selection = [first.id]
         state.trackMatches = [.init(id: first.id, timestamp: 0,
             coords: Coords(latitude: 31.2, longitude: 121.5), elevation: nil)]
         let store = Store(initialState: state, reduce: PhotoTrailReducer(), undoEnabled: true)

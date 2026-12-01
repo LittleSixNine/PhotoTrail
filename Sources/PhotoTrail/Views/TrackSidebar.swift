@@ -486,11 +486,11 @@ private extension TrackSidebar {
         matching = true
         let task = LocationHelper.locationFromTrack(store, extendedTime: extendedTime,
                                                     overwriteExisting: overwrite)
+        let requestID = store.trackMatchRequestID
         Task {
             _ = await task.result
             defer { matching = false }
-            guard store.selection == selection else {
-                store.send(.locationFromTrack([]), undoable: false)
+            guard store.trackMatchRequestID == requestID, store.selection == selection else {
                 importNotice = L10n.text("照片选择已变化，请重新操作。")
                 return
             }

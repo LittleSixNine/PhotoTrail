@@ -21,7 +21,7 @@ import UDF
         return try #require(rows.first).compactMapValues { $0 as? String }
     }
 
-    private func fixture(conflict: Bool = false) throws -> (URL, URL, Store<PhotoTrailState, PhotoTrailEvent>) {
+    private func fixture(conflict: Bool = false, dateArguments: [String] = []) throws -> (URL, URL, Store<PhotoTrailState, PhotoTrailEvent>) {
         let source = try #require(PhotoTrailState(forPreview: true).imageData.compactMap { image -> URL? in
             guard case .image(let url) = image.metadata.source,
                   url.pathExtension.lowercased() == "jpg" else { return nil }
@@ -36,7 +36,7 @@ import UDF
                          "-IPTC:Country-PrimaryLocationName=", "-IPTC:Country-PrimaryLocationCode="]
         arguments += zip(regionTags, regionValues).map { "-\($0.0)=\($0.1)" }
         if conflict { arguments += ["-IPTC:CodedCharacterSet=UTF8", "-IPTC:City=IPTC City"] }
-        _ = try Exiftool.helper.run(arguments + [url.path])
+        _ = try Exiftool.helper.run(arguments + dateArguments + [url.path])
         let metadata = Imagetool.metadata(from: url)
         let initialRegions = try readRegions(url)
         for (tag, value) in zip(regionTags, regionValues) { #expect(initialRegions[tag] == value) }
@@ -62,6 +62,22 @@ import UDF
                 else { UserDefaults.standard.removeObject(forKey: key) }
             }
         }
+    }
+
+    @Test func locationOnlySaveKeepsDigitizationDateAndWritesFractionalUTC() async throws {
+        let restore = settings()
+        defer { restore() }
+        UserDefaults.standard.set(true, forKey: Exiftool.updateGPSTimestampsKey)
+        let (folder, url, store) = try fixture(dateArguments: [
+            "-EXIF:DateTimeOriginal=2026:12:01 00:30:00", "-EXIF:OffsetTimeOriginal=+08:00",
+            "-EXIF:SubSecTimeOriginal=125", "-EXIF:CreateDate=2026:12:01 10:20:00"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        store.send(.confirmedWGS84Location(.init(latitude: 22.5, longitude: 114.5)))
+        await store.send(.saveRequest) { await SaveHelper.save(store).value }
+        #expect(store.saveFailures.isEmpty)
+        let values = try Exiftool.helper.run(["-s3", "-EXIF:CreateDate", "-GPSDateTime", url.path])
+        #expect(String(decoding: values, as: UTF8.self).split(separator: "\n") == [
+            "2026:12:01 10:20:00", "2026:11:30 16:30:00.125Z"])
     }
 
     @Test func regionReadsRecognizeCopyInstancesWithoutMixingNamespacesAndRejectAmbiguity() throws {

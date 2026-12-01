@@ -190,7 +190,7 @@ extension Sandbox {
     // use exiftool to save metadata changes to the image or xmp file
 
     public func saveChanges(from metadata: Metadata,
-                            timeZone: TimeZone?) async throws {
+                            timeZone: TimeZone?, writeDate: Bool = true) async throws {
         try Task.checkCancellation()
         let url: URL
         if case .xmp = metadata.source {
@@ -202,7 +202,7 @@ extension Sandbox {
         defer { NSFileCoordinator.removeFilePresenter(xmpPresenter) }
         try await Exiftool.helper.update(image: url,
                                          from: metadata,
-                                         timeZone: timeZone)
+                                         timeZone: timeZone, writeDate: writeDate)
     }
 
     // add a Finder tag to the image file

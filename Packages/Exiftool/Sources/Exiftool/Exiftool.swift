@@ -809,9 +809,9 @@ extension Exiftool {
 
     public func update(image: URL,
                        from metadata: Metadata,
-                       timeZone: TimeZone?) async throws {
+                       timeZone: TimeZone?, writeDate: Bool = true) async throws {
         guard !QuickTimeVideoInfo.acceptsExtension(image) else { throw ExiftoolError.invalidTagValue(tag: "Photo GPS") }
-        _ = try await runAsync(metadataArguments(image: image, from: metadata, timeZone: timeZone, writeDate: true))
+        _ = try await runAsync(metadataArguments(image: image, from: metadata, timeZone: timeZone, writeDate: writeDate))
     }
 
     private func metadataArguments(image: URL, from metadata: Metadata,
@@ -965,16 +965,12 @@ extension Exiftool {
 
     func gpsTimestamp(for dateTime: String?,
                       in timeZone: TimeZone?) -> String? {
-        if let dateTime {
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = Metadata.dateFormat
-            dateFormatter.timeZone = timeZone
-            if let date = dateFormatter.date(from: dateTime) {
-                dateFormatter.timeZone = TimeZone(secondsFromGMT: 0)
-                return dateFormatter.string(from: date) + "Z"
-            }
-        }
-        return nil
+        guard let dateTime, let parsed = Metadata.CaptureDateParser(timeZone: timeZone).parse(dateTime) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .gmt
+        formatter.dateFormat = Metadata.dateFormat
+        return formatter.string(from: parsed.base) + parsed.fraction + "Z"
     }
 }
 

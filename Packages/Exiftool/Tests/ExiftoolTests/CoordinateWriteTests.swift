@@ -5,6 +5,14 @@ import Testing
 @testable import Exiftool
 
 extension ExiftoolSerializedTests {
+    @Test func gpsTimestampHonorsExplicitZoneAndFraction() {
+        let helper = Exiftool.helper
+        let zone = TimeZone(secondsFromGMT: 8 * 3600)
+        #expect(helper.gpsTimestamp(for: "2026:12:01 23:30:00.012345-02:00", in: zone) == "2026:12:02 01:30:00.012345Z")
+        #expect(helper.gpsTimestamp(for: "2026:12:01 08:30:00.125", in: zone) == "2026:12:01 00:30:00.125Z")
+        #expect(helper.gpsTimestamp(for: "invalid", in: zone) == nil)
+    }
+
     @Test func dateOnlySavePreservesGPSAndExplicitLocationRoundTrips() async throws {
         let key = Exiftool.updateGPSTimestampsKey
         let previous = UserDefaults.standard.object(forKey: key)
