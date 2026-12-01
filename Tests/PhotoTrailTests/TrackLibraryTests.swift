@@ -21,6 +21,18 @@ struct TrackLibraryTests {
         return try GpxTrackLog(contentsOf: path)
     }
 
+    @Test func thumbnailKeepsBriefExcursionsWhileSummaryUsesEveryPoint() throws {
+        let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".gpx")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let points = (0..<2_000).map { "<trkpt lat=\"\($0 == 811 ? 50 : 1)\" lon=\"2\"/>" }.joined()
+        try Data(("<gpx><trk><trkseg>" + points + "</trkseg></trk></gpx>").utf8).write(to: url)
+        let record = TrackRecord(log: try GpxTrackLog(contentsOf: url))
+        #expect(record.pointCount == 2_000 && !record.hasRecordedTimes)
+        let thumbnail = try #require(record.thumbnailSegments.first)
+        #expect(thumbnail.count <= 258 && thumbnail.contains { $0.latitude == 50 })
+        #expect(record.segments[0].count == 2_000)
+    }
+
     @Test func cacheSurvivesVisibilityAndRestartWithoutConversionRequests() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

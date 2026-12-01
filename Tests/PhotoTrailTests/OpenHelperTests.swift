@@ -56,6 +56,19 @@ struct OpenHelperTests {
         #expect(!progress.preparesPhotoMetadata)
     }
 
+    @Test func finderBatchesKeepOrderAndDeduplicateWhenDequeued() async throws {
+        let store = Store(initialState: PhotoTrailState(), reduce: PhotoTrailReducer())
+        let a = try #require(Bundle.main.url(forResource: "P1000658", withExtension: "JPG"))
+        let b = try #require(Bundle.main.url(forResource: "L1000051", withExtension: "JPG"))
+        var counts: [Int] = []
+        let first = OpenHelper.importFiles(store, urls: [a], description: "first", fromFinder: true) { counts.append(store.imageData.count) }
+        let second = OpenHelper.importFiles(store, urls: [a, b], description: "second", fromFinder: true) { counts.append(store.imageData.count) }
+        #expect(store.importProgress.waitingBatches == 1)
+        await first.value
+        await second.value
+        #expect(counts == [1, 2] && store.importProgress.waitingBatches == 0)
+    }
+
     @Test func backgroundScanImportsAndSkipsDuplicatesWithoutLosingProgress() async throws {
         let source = try #require(Bundle.main.url(forResource: "P1000658", withExtension: "JPG"))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

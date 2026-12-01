@@ -15,6 +15,7 @@ struct TrackSidebar: View {
     @State private var matchingOptionsExpanded = false
     @State private var showsPrivacy = false
     @State private var importing = false
+    @State private var exportingAdjusted = false
     @State private var importNotice: String?
     @State private var matching = false
     @State private var adjustment: TrackRecord?
@@ -172,7 +173,7 @@ private extension TrackSidebar {
                 }
                 ForEach(library.records.reversed()) { record in
                     HStack(spacing: 8) {
-                        TrackThumbnail(segments: record.segments)
+                        TrackThumbnail(segments: record.thumbnailSegments)
                             .frame(width: 36, height: 38).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(record.name).font(.callout.weight(.medium)).lineLimit(2).truncationMode(.middle)
@@ -305,7 +306,7 @@ private extension TrackSidebar {
             VStack(alignment: .leading, spacing: 6) {
                 Button { library.select(record.id, amap: amap) } label: {
                     HStack(alignment: .top, spacing: 8) {
-                        TrackThumbnail(segments: record.segments)
+                        TrackThumbnail(segments: record.thumbnailSegments)
                             .frame(width: 36, height: 42)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
@@ -323,7 +324,7 @@ private extension TrackSidebar {
                             Text(record.timeRange).font(.caption).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .help(L10n.text("轨迹记录时间，按本机时区显示"))
-                            if !record.log.hasRecordedTimes {
+                            if !record.hasRecordedTimes {
                                 Text(L10n.text("仅供查看：缺少轨迹点时间"))
                                     .font(.caption).foregroundStyle(.orange)
                             }
@@ -405,7 +406,7 @@ private extension TrackSidebar {
             }.disabled(!library.canUndoAdjustment(record.id) || store.saveInProgress || matching)
             Button(L10n.text("恢复原轨迹")) { originalToRestore = record }
                 .disabled(store.saveInProgress || matching)
-            Button(L10n.text("导出调整后的 GPX…")) { exportAdjusted(record) }
+            Button(L10n.text("导出调整后的 GPX…")) { exportAdjusted(record) }.disabled(exportingAdjusted)
         }
         Button(L10n.text("重新读取并刷新这条轨迹")) { refresh(record.id) }
             .disabled(library.requests[record.id] != nil || library.readingSources[record.id] != nil || store.saveInProgress)
@@ -435,7 +436,7 @@ private extension TrackSidebar {
 private extension TrackSidebar {
     func summary(_ record: TrackRecord) -> String {
         let state = amap ? (record.converted == nil ? L10n.text("待转换") : record.cacheIsCurrent ? L10n.text("已缓存") : L10n.text("待更新 · 使用旧缓存")) : L10n.text("原始轨迹")
-        return L10n.text("%1$@ 点 · %2$@", record.points.count, state)
+        return L10n.text("%1$@ 点 · %2$@", record.pointCount, state)
     }
 
     private func exportAdjusted(_ record: TrackRecord) {
@@ -443,16 +444,22 @@ private extension TrackSidebar {
         panel.allowedContentTypes = [PhotoGPXDocument.contentType]
         panel.nameFieldStringValue = record.log.sourceURL.deletingPathExtension().lastPathComponent + "-adjusted.gpx"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        do {
-            guard url.standardizedFileURL != record.log.sourceURL.standardizedFileURL else { throw CocoaError(.fileWriteFileExists) }
-            let data = try record.log.gpxData()
-            try data.write(to: url, options: .withoutOverwriting)
-            let readback = try GpxTrackLog(contentsOf: url)
-            guard readback.tracks == record.log.tracks else { throw CocoaError(.fileReadCorruptFile) }
-            importNotice = L10n.text("调整后的 GPX 已导出并回读验证。")
-        } catch { importNotice = L10n.text("导出失败：%1$@", error.localizedDescription); OperationFailure.present(importNotice!) }
+        exportingAdjusted = true
+        Task {
+            defer { exportingAdjusted = false }
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    guard url.standardizedFileURL != record.log.sourceURL.standardizedFileURL else { throw CocoaError(.fileWriteFileExists) }
+                    let data = try record.log.gpxData()
+                    try data.write(to: url, options: .withoutOverwriting)
+                    let readback = try GpxTrackLog(contentsOf: url)
+                    guard readback.tracks == record.log.tracks else { throw CocoaError(.fileReadCorruptFile) }
+                }.value
+                importNotice = L10n.text("调整后的 GPX 已导出并回读验证。")
+            } catch { importNotice = L10n.text("导出失败：%1$@", error.localizedDescription); OperationFailure.present(importNotice!) }
+        }
     }
 
     private func refresh(_ id: String) {

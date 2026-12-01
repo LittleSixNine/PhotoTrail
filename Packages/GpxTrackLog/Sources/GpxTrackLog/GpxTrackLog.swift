@@ -81,12 +81,13 @@ private class Gpx: NSObject {
         case trkSeg             // <trkseg> seen
         case trkPt              // <trkpt> seen
         case time(String)       // <time> inside of a <trkpt>
-        case ele                // <ele> inside of a <trkpt>
+        case ele(String)        // <ele> inside of a <trkpt>
         case error              // bad GPX file
     }
 
     /// date formater for track point timestamps.
-    nonisolated(unsafe) static let pointTimeFormat = ISO8601DateFormatter()
+    private let pointTimeFormat = Date.ISO8601FormatStyle()
+    private let legacyTimeFormat = ISO8601DateFormatter()
 
     let parser: XMLParser
     var tracks = [GpxTrackLog.Track]()
@@ -244,7 +245,7 @@ extension Gpx: XMLParserDelegate {
                 // nested tracks, track segments, and track points not allowed
                 parseState = .error
             case "ele":
-                parseState = .ele
+                parseState = .ele("")
             case "time":
                 parseState = .time("")
             default:
@@ -271,7 +272,11 @@ extension Gpx: XMLParserDelegate {
 
         switch elementName {
         case "ele":
-            if case .ele = parseState {
+            if case .ele(let value) = parseState {
+                let track = tracks.count - 1
+                let segment = tracks[track].segments.count - 1
+                let point = tracks[track].segments[segment].points.count - 1
+                tracks[track].segments[segment].points[point].ele = Double(value.trimmingCharacters(in: .whitespacesAndNewlines))
                 parseState = .trkPt
             } else {
                 parseState = .error
@@ -279,17 +284,23 @@ extension Gpx: XMLParserDelegate {
         case "time":
             // Time shows up in multiple spots in a GPX file. Need to be in
             // .time parseState to process.  Otherwise ignore.
-            if case .time(let timestamp) = parseState {
+            if case .time(let value) = parseState {
+                let timestamp = value.trimmingCharacters(in: .whitespacesAndNewlines)
                 // convert the parsed timestamp to a date.
-                let trimmedTime =
-                    timestamp
-                    .replacingOccurrences(
-                        of: "\\.\\d+",
-                        with: "",
-                        options: .regularExpression)
-                let fractional = timestamp.range(of: "\\.\\d+", options: .regularExpression)
-                    .flatMap { Double("0" + timestamp[$0]) } ?? 0
-                let convertedTime = Gpx.pointTimeFormat.date(from: trimmedTime)?.addingTimeInterval(fractional)
+                var whole = timestamp
+                var fraction: TimeInterval = 0
+                if let dot = timestamp.firstIndex(of: ".") {
+                    let digits = timestamp[timestamp.index(after: dot)...].prefix(while: { $0.isASCII && $0.isNumber })
+                    if !digits.isEmpty {
+                        fraction = Double("0." + digits) ?? 0
+                        whole.removeSubrange(dot..<digits.endIndex)
+                    }
+                }
+                // Use the value-type parser for canonical UTC timestamps. Retain the original
+                // formatter for other producer formats and values rejected by the fast path.
+                let canonical = whole.utf8.count == 20 && whole.hasSuffix("Z")
+                let date = (canonical ? try? pointTimeFormat.parse(whole) : nil) ?? legacyTimeFormat.date(from: whole)
+                let convertedTime = date?.addingTimeInterval(fraction)
 
                 // find the latest point and update its timeFromEpoch
                 let trackIx = tracks.count - 1
@@ -340,24 +351,17 @@ extension Gpx: XMLParserDelegate {
     // program only cares about characters for the time element and
     // the ele element
 
+    func parser(_ parser: XMLParser, foundCDATA data: Data) {
+        self.parser(parser, foundCharacters: String(decoding: data, as: UTF8.self))
+    }
+
     func parser(_ parser: XMLParser,
                 foundCharacters string: String) {
         switch parseState {
-        case .ele:
-            // find the latest point
-            let trackIx = tracks.count - 1
-            if !tracks.isEmpty && !tracks[trackIx].segments.isEmpty {
-                let segmentIx = tracks[trackIx].segments.count - 1
-                if !tracks[trackIx].segments[segmentIx].points.isEmpty {
-                    let pointIx = tracks[trackIx].segments[segmentIx].points.count - 1
-                    tracks[trackIx].segments[segmentIx].points[pointIx].ele =
-                        Double(string)
-                    return
-                }
-                parseState = .error
-            }
-        case .time:
-            parseState = .time(string)
+        case .ele(let value):
+            parseState = .ele(value + string)
+        case .time(let value):
+            parseState = .time(value + string)
         default:
             break
         }

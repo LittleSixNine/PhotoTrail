@@ -16,6 +16,8 @@ extension GpxTrackLog {
         public let reason: String
     }
 
+    public static let interruptedMatchReason = "轨迹记录中断，未跨缺口匹配。"
+
     public enum MatchOutcome: Sendable {
         case matched(MatchResult)
         case ambiguous(String)
@@ -34,15 +36,30 @@ extension GpxTrackLog {
     /// repeated times and conflicting locations retain their original order and ambiguity.
     public struct MatchIndex: Sendable {
         private let runs: [[Point]]
+        private let gaps: [ClosedRange<TimeInterval>]
         private let invalidTimeOrder: Bool
 
         public init(_ log: GpxTrackLog) {
             var runs: [[Point]] = []
             var invalid = false
+            var gaps: [ClosedRange<TimeInterval>] = []
             for segment in log.tracks.flatMap(\.segments) {
                 var run: [Point] = []
-                for point in segment.points where point.hasRecordedTime && point.timeFromEpoch.isFinite
-                    && point.lat.isFinite && point.lon.isFinite && abs(point.lat) <= 90 && abs(point.lon) <= 180 {
+                var gapStart: TimeInterval?
+                for point in segment.points {
+                    guard point.hasRecordedTime, point.timeFromEpoch.isFinite,
+                          point.lat.isFinite, point.lon.isFinite, abs(point.lat) <= 90, abs(point.lon) <= 180 else {
+                        if let last = run.last {
+                            gapStart = last.timeFromEpoch
+                            runs.append(run)
+                            run = []
+                        }
+                        continue
+                    }
+                    if let start = gapStart {
+                        if start < point.timeFromEpoch { gaps.append(start...point.timeFromEpoch) }
+                        gapStart = nil
+                    }
                     if let last = run.last, last.timeFromEpoch >= point.timeFromEpoch {
                         invalid = true
                         runs.append(run)
@@ -52,6 +69,7 @@ extension GpxTrackLog {
                 }
                 if !run.isEmpty { runs.append(run) }
             }
+            self.gaps = gaps
             self.runs = runs
             invalidTimeOrder = invalid
         }
@@ -99,6 +117,9 @@ extension GpxTrackLog {
 
             let candidates = exact.isEmpty ? interpolated : exact
             guard let first = candidates.first else {
+                if gaps.contains(where: { $0.contains(imageTime) }) {
+                    return .unmatched(GpxTrackLog.interruptedMatchReason)
+                }
                 return .unmatched(invalidTimeOrder
                     ? "轨迹时间倒退或重复冲突，未自动匹配。"
                     : "拍摄时间不在可安全插值的轨迹区间内。")

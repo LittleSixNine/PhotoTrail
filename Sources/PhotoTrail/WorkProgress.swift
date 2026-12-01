@@ -46,6 +46,24 @@ struct RemainingTimeEstimate {
     var remainingSeconds: Double?
     @ObservationIgnored private var estimate = RemainingTimeEstimate()
 
+    private(set) var waitingBatches = 0
+    @ObservationIgnored private var tail: Task<Void, Never>?
+
+    func enqueue(_ action: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let previous = tail
+        if previous != nil { waitingBatches += 1 }
+        let task = Task {
+            if let previous {
+                await previous.value
+                waitingBatches -= 1
+            }
+            await action()
+            if waitingBatches == 0 { tail = nil }
+        }
+        tail = task
+        return task
+    }
+
     func begin(_ phase: Phase, total: Int = 0) {
         if phase == .scanning { preparesPhotoMetadata = false; photoCount = 0 }
         if phase == .images { preparesPhotoMetadata = total >= 100; photoCount = total }

@@ -12,6 +12,10 @@ enum TrackOrigin: String, Codable, Sendable {
 struct TrackRecord: Codable, Identifiable, Equatable, Sendable {
     var log: GpxTrackLog { didSet { rebuildGeometry() } }
     private(set) var segments: [[MapCoordinate]] = []
+    private(set) var thumbnailSegments: [[MapCoordinate]] = []
+    private(set) var pointCount = 0
+    private var earliest: TimeInterval?
+    private var latest: TimeInterval?
     private(set) var fingerprint = ""
 
     private enum CodingKeys: String, CodingKey {
@@ -37,18 +41,49 @@ struct TrackRecord: Codable, Identifiable, Equatable, Sendable {
     var generatedFromPhotos: Bool { origin == .photos }
     var points: [GpxTrackLog.Point] { log.tracks.flatMap(\.segments).flatMap(\.points) }
     mutating func rebuildGeometry() {
-        segments = log.tracks.flatMap(\.segments).map { $0.points.map {
-            MapCoordinate(latitude: $0.lat, longitude: $0.lon)
-        } }.filter { $0.count >= 2 }
+        pointCount = 0
+        earliest = nil
+        latest = nil
+        segments = log.tracks.flatMap(\.segments).compactMap { segment in
+            pointCount += segment.points.count
+            for point in segment.points where point.hasRecordedTime && point.timeFromEpoch.isFinite {
+                earliest = min(earliest ?? point.timeFromEpoch, point.timeFromEpoch)
+                latest = max(latest ?? point.timeFromEpoch, point.timeFromEpoch)
+            }
+            guard segment.points.count >= 2 else { return nil }
+            return segment.points.map { MapCoordinate(latitude: $0.lat, longitude: $0.lon) }
+        }
+        thumbnailSegments = segments.map(Self.thumbnail)
         // Preserve the v1 geometry fingerprint across application upgrades.
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let data = (try? encoder.encode(segments)) ?? Data()
         fingerprint = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
+    // A small sidebar image still needs to show short excursions and segment endpoints.
+    private static func thumbnail(_ segment: [MapCoordinate]) -> [MapCoordinate] {
+        guard segment.count > 256 else { return segment }
+        var result = [segment[0]]
+        let end = segment.count - 1
+        let bucket = (end + 63) / 64
+        for start in stride(from: 1, to: end, by: bucket) {
+            var north = start, south = start, east = start, west = start
+            for index in start..<min(start + bucket, end) {
+                let point = segment[index]
+                if point.latitude > segment[north].latitude { north = index }
+                if point.latitude < segment[south].latitude { south = index }
+                if point.longitude > segment[east].longitude { east = index }
+                if point.longitude < segment[west].longitude { west = index }
+            }
+            for index in Set([north, south, east, west]).sorted() { result.append(segment[index]) }
+        }
+        result.append(segment[end])
+        return result
+    }
+
+    var hasRecordedTimes: Bool { earliest != nil }
     var timeRange: String {
-        let times = points.filter(\.hasRecordedTime).map(\.timeFromEpoch).filter(\.isFinite)
-        guard let first = times.min(), let last = times.max() else { return L10n.text("无记录时间") }
+        guard let first = earliest, let last = latest else { return L10n.text("无记录时间") }
         let start = Date(timeIntervalSince1970: first), end = Date(timeIntervalSince1970: last)
         let formatter = DateFormatter()
         formatter.locale = L10n.locale

@@ -7,7 +7,14 @@ import UDF
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    var store: Store<PhotoTrailState, PhotoTrailEvent>?
+    private var pendingOpen: [[URL]] = []
+    var store: Store<PhotoTrailState, PhotoTrailEvent>? {
+        didSet {
+            guard let store else { return }
+            for urls in pendingOpen { OpenHelper.importFiles(store, urls: urls, description: "open with", fromFinder: true) }
+            pendingOpen.removeAll()
+        }
+    }
     weak var trackLibrary: TrackLibrary?
     weak var metadataEditSession: MetadataBatchEditSession?
     weak var metadataRuleSession: MetadataBatchEditSession?
@@ -22,12 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         if let store {
-            OpenHelper.importFiles(store, urls: urls, description: "open with")
+            OpenHelper.importFiles(store, urls: urls, description: "open with", fromFinder: true)
             if store.mainWindow?.isVisible == false {
                 store.mainWindow?.orderFront(self)
             }
         } else {
-            logger.error("\(#function, privacy: .public): store not set")
+            pendingOpen.append(urls)
         }
     }
 

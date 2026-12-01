@@ -43,6 +43,8 @@ A caixa para completar a região usa a mesma preferência de Ajustes. Ela vem at
 
 Rotas sem horários por ponto servem apenas para visualização. A associação respeita os segmentos e o período registrado.
 
+Os arquivos abertos pelo Finder são importados em ordem. Uma coordenada inválida ou um horário ausente interrompe a interpolação nesse ponto. Os trechos dos dois lados continuam disponíveis.
+
 ### 2. Consulta e edição de metadados
 
 **Coloque datas, autoria e direitos em ordem.**

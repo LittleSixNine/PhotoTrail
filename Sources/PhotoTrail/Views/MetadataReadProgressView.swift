@@ -83,6 +83,9 @@ struct ImportPreparationView: View {
             } else {
                 Text(title).font(.title2)
             }
+            if progress.waitingBatches > 0 {
+                Text(L10n.text("等待导入：%1$@ 批", progress.waitingBatches)).foregroundStyle(.secondary)
+            }
             if progress.phase == .scanning {
                 ProgressView()
             } else {

@@ -46,14 +46,17 @@ extension GpxTrackLog {
     }
 
     public func gpxData() throws -> Data {
-        _ = try adjusted(seconds: 0, east: 0, north: 0)
-        let formatter = ISO8601DateFormatter()
+        let formatter = Date.ISO8601FormatStyle()
         var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"PhotoTrail\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n"
         for track in tracks {
             xml += "<trk>\n"
             for segment in track.segments {
                 xml += "<trkseg>\n"
                 for point in segment.points {
+                    guard point.lat.isFinite, point.lon.isFinite, abs(point.lat) <= 90, abs(point.lon) <= 180,
+                          !point.hasRecordedTime || (-62_135_596_800..<253_402_300_800).contains(point.timeFromEpoch) else {
+                        throw TrackAdjustmentError.invalidPoint
+                    }
                     xml += "<trkpt lat=\"\(point.lat)\" lon=\"\(point.lon)\">"
                     if let elevation = point.ele {
                         guard elevation.isFinite else { throw TrackAdjustmentError.invalidPoint }
@@ -63,7 +66,7 @@ extension GpxTrackLog {
                         var whole = floor(point.timeFromEpoch)
                         var nanos = Int(((point.timeFromEpoch - whole) * 1_000_000_000).rounded())
                         if nanos == 1_000_000_000 { whole += 1; nanos = 0 }
-                        let date = formatter.string(from: Date(timeIntervalSince1970: whole))
+                        let date = formatter.format(Date(timeIntervalSince1970: whole))
                         xml += "<time>" + date.dropLast() + String(format: ".%09dZ", nanos) + "</time>"
                     }
                     xml += "</trkpt>\n"

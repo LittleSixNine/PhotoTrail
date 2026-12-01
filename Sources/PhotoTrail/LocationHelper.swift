@@ -226,21 +226,21 @@ enum LocationHelper {
             guard input.status == .matched else { return (ix, input) }
             let maximumGap = (extendedTime == 0 ? 1 : extendedTime) * 60
             var matches: [(GpxTrackLog.MatchResult, URL)] = []
-            var reasons = [String]()
-            var ambiguous = false
+            var unmatchedReason: String?
+            var ambiguousReason: String?
             for track in indexedTracks {
                 switch track.index.match(imageTime: input.timestamp, maximumGap: maximumGap) {
                 case .matched(let result): matches.append((result, track.sourceURL))
                 case .ambiguous(let reason):
-                    ambiguous = true
-                    reasons.append(L10n.text(reason))
-                case .unmatched(let reason): reasons.append(L10n.text(reason))
+                    ambiguousReason = ambiguousReason ?? reason
+                case .unmatched(let reason):
+                    if unmatchedReason == nil || reason == GpxTrackLog.interruptedMatchReason { unmatchedReason = reason }
                 }
             }
-            guard !ambiguous, let first = matches.first else {
+            guard ambiguousReason == nil, let first = matches.first else {
                 var result = input
-                result.status = ambiguous ? .ambiguous : .unmatched
-                result.reason = reasons.first ?? L10n.text("没有可用轨迹。")
+                result.status = ambiguousReason == nil ? .unmatched : .ambiguous
+                result.reason = (ambiguousReason ?? unmatchedReason).map { L10n.text($0) } ?? L10n.text("没有可用轨迹。")
                 return (ix, result)
             }
             let origin = CLLocation(latitude: first.0.coordinate.latitude,

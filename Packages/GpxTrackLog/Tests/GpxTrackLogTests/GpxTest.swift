@@ -18,6 +18,32 @@ struct GpxTests {
         return fileURL
     }
 
+    @Test func badPointSplitsInterpolationWithoutLosingNeighbors() {
+        func point(_ t: Double, _ latitude: Double) -> GpxTrackLog.Point {
+            .init(hasRecordedTime: true, lat: latitude, lon: 0, timeFromEpoch: t)
+        }
+        let points = [point(0, 1), point(10, 2), point(20, 120), point(30, 3), point(40, 4)]
+        let log = GpxTrackLog(sourceURL: URL(filePath: "/test.gpx"), tracks: [.init(segments: [.init(points: points)])])
+        for time in [5.0, 10, 30, 35] {
+            #expect(log.search(imageTime: time) != nil)
+        }
+        guard case .unmatched(let reason) = log.match(imageTime: 20) else { Issue.record("Matched across invalid latitude"); return }
+        #expect(reason.contains("中断"))
+    }
+
+    @Test func xmlFragmentsPreserveTimeAndElevation() throws {
+        let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".gpx")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let xml = """
+        <gpx><trk><trkseg><trkpt lat="1" lon="2"><ele> 12<!--split-->3 </ele>
+        <time>2025-01-01T00:<!--split--><![CDATA[00:00.125]]>Z</time></trkpt></trkseg></trk></gpx>
+        """
+        try Data(xml.utf8).write(to: url)
+        let log = try GpxTrackLog(contentsOf: url)
+        let point = try #require(log.tracks.first?.segments.first?.points.first)
+        #expect(point.ele == 123 && point.hasRecordedTime && point.timeFromEpoch == 1_735_689_600.125)
+    }
+
     @Test func gpxParse() async throws {
         let gpxUrl = try testFileURL(fileName: testTrackFile)
         let trackLog = try GpxTrackLog(contentsOf: gpxUrl)

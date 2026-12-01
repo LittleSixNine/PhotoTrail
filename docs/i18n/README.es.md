@@ -43,6 +43,8 @@ La casilla para completar la región comparte una única preferencia con Ajustes
 
 Las rutas sin tiempos por punto solo se visualizan. La asociación respeta los segmentos y el intervalo registrado.
 
+Los archivos abiertos desde Finder se importan en orden. Una coordenada inválida o una marca de tiempo ausente interrumpe la interpolación en ese punto. Los tramos a ambos lados siguen disponibles.
+
 ### 2. Consulta y edición de metadatos
 
 **Pon en orden fechas, autoría y derechos.**

@@ -43,6 +43,8 @@ The region-filling checkbox shares one preference with Settings. It defaults to 
 
 Untimed routes are view-only; matching stays within recorded segments and their time coverage.
 
+Files opened from Finder are imported in order. An invalid coordinate or a missing timestamp breaks interpolation at that point. The track on either side remains usable.
+
 ### 2. Metadata viewing and editing
 
 **Bring dates, credits and copyright into order.**
