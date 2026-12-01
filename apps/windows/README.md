@@ -1,3 +1,7 @@
+## Windows workspaces · 2026-12-02
+
+Metadata keeps the read count, selection and batch rules together. Open a saved preset from the inspector. The rename preview shows a thumbnail beside each original and proposed name. On the map, the layer control leads the toolbar and additional commands are under ⋯.
+
 ## Import feedback · 2026-12-02
 
 Import checks each file against its extension. The status bar shows how many photos were accepted when an import completes or is cancelled. Expand **Import details** after a failure to see the affected files.

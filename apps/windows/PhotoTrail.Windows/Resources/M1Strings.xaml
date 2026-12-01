@@ -80,4 +80,5 @@
  <system:String x:Key="M8.TargetHelp">成员保留各自扩展名；附属列表顺序不影响主文件优先级。</system:String>
  <system:String x:Key="M8.Priority">拍摄时间来源优先级（每行一个标签）</system:String>
  <system:String x:Key="M9.ClearLocation">清除定位…</system:String>
+ <system:String x:Key="M1.ReadSummary">元数据：已读 {0}/{1}，失败 {2}</system:String>
 </ResourceDictionary>

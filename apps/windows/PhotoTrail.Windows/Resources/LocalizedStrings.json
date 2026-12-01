@@ -1,4 +1,22 @@
 {
+  "元数据：已读 {0}/{1}，失败 {2}": {
+    "zh-Hans": "元数据：已读 {0}/{1}，失败 {2}",
+    "en": "Metadata: {0}/{1} read, {2} failed",
+    "zh-Hant": "元資料：已讀 {0}/{1}，失敗 {2}",
+    "ja": "メタデータ：{0}/{1} 読み込み、失敗 {2}",
+    "ko": "메타데이터: {0}/{1}개 읽음, {2}개 실패",
+    "es": "Metadatos: {0}/{1} leídos, {2} errores",
+    "pt-BR": "Metadados: {0}/{1} lidos, {2} falhas"
+  },
+  "复合批量规则": {
+    "zh-Hans": "复合批量规则",
+    "en": "Batch rules",
+    "zh-Hant": "複合批次規則",
+    "ja": "一括編集ルール",
+    "ko": "일괄 편집 규칙",
+    "es": "Reglas de edición por lotes",
+    "pt-BR": "Regras de edição em lote"
+  },
   "准备缩略图": {
     "zh-Hans": "正在载入预览…",
     "en": "Loading preview…",

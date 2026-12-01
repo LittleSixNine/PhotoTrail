@@ -8,12 +8,20 @@
     <ResourceDictionary Source="Resources/M4Strings.xaml" />
    </ResourceDictionary.MergedDictionaries>
    <local:LocalizedDisplay x:Key="LocalizedDisplay"/>
+   <SolidColorBrush x:Key="Workspace.Blue" Color="#366AD5"/>
+   <Style x:Key="Workspace.Command" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="8,4"/><Setter Property="Margin" Value="1"/>
+   </Style>
+   <DataTemplate x:Key="Workspace.RenameThumbnail">
+    <local:PhotoThumbnail RenameResult="True" Width="46" Height="32"/>
+   </DataTemplate>
    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Padding" Value="9,5" />
     <Setter Property="Margin" Value="2" />
    </Style>
    <Style x:Key="Workspace.Heading" TargetType="TextBlock">
-    <Setter Property="FontSize" Value="19"/><Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
    </Style>
    <Style x:Key="Workspace.Secondary" TargetType="TextBlock">
@@ -30,14 +38,32 @@
     <Setter Property="Padding" Value="12,6" />
     <Setter Property="Margin" Value="3" />
    </Style>
+   <Style x:Key="Workspace.Save" TargetType="Button" BasedOn="{StaticResource M1.Primary}">
+    <Setter Property="Background" Value="{StaticResource Workspace.Blue}"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="Template"><Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Pill" CornerRadius="14" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Opacity" Value=".88"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Pill" Property="Opacity" Value=".73"/></Trigger>
+       <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/></DataTrigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value></Setter>
+   </Style>
    <Style x:Key="M1.Navigation" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}" />
-    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="Padding" Value="13,5" />
     <Setter Property="Margin" Value="1" />
     <Setter Property="Template">
      <Setter.Value>
       <ControlTemplate TargetType="RadioButton">
-       <Border x:Name="NavBorder" CornerRadius="7" Padding="{TemplateBinding Padding}" Background="Transparent">
+       <Border x:Name="NavBorder" CornerRadius="14" Padding="{TemplateBinding Padding}" Background="Transparent">
         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
        </Border>
        <ControlTemplate.Triggers>
@@ -45,9 +71,13 @@
          <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
         </Trigger>
         <Trigger Property="IsChecked" Value="True">
-         <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-         <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+         <Setter TargetName="NavBorder" Property="Background" Value="{StaticResource Workspace.Blue}" />
+         <Setter Property="Foreground" Value="White" />
         </Trigger>
+        <MultiDataTrigger><MultiDataTrigger.Conditions>
+         <Condition Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"/>
+         <Condition Binding="{Binding IsChecked,RelativeSource={RelativeSource TemplatedParent}}" Value="True"/>
+        </MultiDataTrigger.Conditions><Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/></MultiDataTrigger>
         <Trigger Property="IsKeyboardFocused" Value="True">
          <Setter TargetName="NavBorder" Property="BorderThickness" Value="2" />
          <Setter TargetName="NavBorder" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}" />
@@ -67,7 +97,7 @@
    <RowDefinition Height="Auto" />
   </Grid.RowDefinitions>
   <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1"/>
-  <Grid x:Name="M1Toolbar" Margin="16,8" SizeChanged="M1ToolbarSized">
+  <Grid x:Name="M1Toolbar" Margin="12,4" SizeChanged="M1ToolbarSized">
    <Grid.RowDefinitions>
     <RowDefinition Height="Auto" />
     <RowDefinition Height="Auto" />
@@ -78,10 +108,10 @@
     <ColumnDefinition Width="Auto" />
    </Grid.ColumnDefinitions>
    <StackPanel x:Name="M1Brand" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-    <Image Source="Resources/AppMark.png" Width="29" Height="29" Margin="0,0,8,0"/>
-    <TextBlock Text="PhotoTrail" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    <Image Source="Resources/AppMark.png" Width="21" Height="21" Margin="0,0,8,0"/>
+    <TextBlock Text="PhotoTrail" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
    </StackPanel>
-   <Border x:Name="M1NavHost" Grid.ColumnSpan="3" SizeChanged="M1ToolbarSized" CornerRadius="10" Padding="2" Background="{DynamicResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
+   <Border x:Name="M1NavHost" Grid.ColumnSpan="3" SizeChanged="M1ToolbarSized" CornerRadius="17" Padding="2" Background="{DynamicResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
     <StackPanel Orientation="Horizontal">
     <RadioButton x:Name="MetadataNavigation" Tag="0" GroupName="Workspaces" IsChecked="True" Style="{StaticResource M1.Navigation}" Checked="M1WorkspaceSelected" AutomationProperties.Name="{DynamicResource M1.MetadataNav}">
      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Workspace.NavGlyph}" Text="&#xE8FD;"/><TextBlock Text="{DynamicResource M1.MetadataNav}"/></StackPanel>
@@ -94,10 +124,10 @@
     </RadioButton>
    </StackPanel></Border>
    <WrapPanel x:Name="M1TopActions" SizeChanged="M1ToolbarSized" Grid.Column="2" HorizontalAlignment="Right">
-    <Button x:Name="SaveButton" Content="{DynamicResource M1.SaveSelected}" ToolTip="{DynamicResource L.0A4E670F09B7CEB9}" AutomationProperties.AcceleratorKey="Ctrl+S" Click="SaveCopies" Padding="12,6" HorizontalAlignment="Left" IsEnabled="False" Margin="3" Style="{StaticResource M1.Primary}" />
-    <Button x:Name="ReadButton" Content="{DynamicResource M1.Import}" ToolTip="{DynamicResource L.E87568B8C772C44E}" AutomationProperties.AcceleratorKey="Ctrl+O" Padding="12,6" Click="ReadPhoto" Margin="3" />
-    <Button x:Name="M1MoreButton" Content="{DynamicResource M1.More}" Click="M1ShowMore" />
-    <Button Content="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16" Padding="9,5" Click="M1OpenSettings" ToolTip="{DynamicResource M1.Settings}" AutomationProperties.Name="{DynamicResource M1.Settings}" />
+    <Button x:Name="SaveButton" Content="{DynamicResource M1.SaveSelected}" ToolTip="{DynamicResource L.0A4E670F09B7CEB9}" AutomationProperties.AcceleratorKey="Ctrl+S" Click="SaveCopies" Padding="12,6" HorizontalAlignment="Left" IsEnabled="False" Margin="3" Style="{StaticResource Workspace.Save}" />
+    <Button x:Name="ReadButton" Style="{StaticResource Workspace.Command}" Content="{DynamicResource M1.Import}" ToolTip="{DynamicResource L.E87568B8C772C44E}" AutomationProperties.AcceleratorKey="Ctrl+O" Padding="12,6" Click="ReadPhoto" Margin="3" />
+    <Button x:Name="M1MoreButton" Style="{StaticResource Workspace.Command}" Content="⋯" FontSize="17" ToolTip="{DynamicResource M1.More}" AutomationProperties.Name="{DynamicResource M1.More}" Click="M1ShowMore" />
+    <Button Style="{StaticResource Workspace.Command}" Content="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16" Padding="9,5" Click="M1OpenSettings" ToolTip="{DynamicResource M1.Settings}" AutomationProperties.Name="{DynamicResource M1.Settings}" />
    </WrapPanel>
   </Grid>
   <DockPanel x:Name="M1TaskPanel" Grid.Row="1" Margin="12,0,12,5" Visibility="Collapsed">
@@ -140,7 +170,7 @@
       <RadioButton x:Name="M2NarrowFields" Content="{DynamicResource M2.InspectorPane}" Tag="fields" GroupName="NarrowMetadata" Style="{StaticResource M1.Navigation}" Checked="M2NarrowSelected"/>
       <TextBlock Text="{Binding ElementName=M1DraftCount,Path=Text}" FontSize="11" VerticalAlignment="Center" Margin="8,0"/>
      </WrapPanel>
-     <Border Grid.Row="1" Grid.ColumnSpan="3" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Background="{DynamicResource LayerFillColorDefaultBrush}"/>
+     <Border Grid.Row="1" Grid.ColumnSpan="3" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Background="{DynamicResource LayerFillColorAltBrush}"/>
      <DockPanel x:Name="M2PhotoPane" Grid.Row="1">
       <DockPanel x:Name="M1PhotoSidebar" DockPanel.Dock="Right" Width="190" Visibility="Collapsed" Margin="5,0" Background="Transparent">
        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource M1.PhotoActions}" FontWeight="SemiBold" Margin="10" />
@@ -161,12 +191,12 @@
         </StackPanel>
        </ScrollViewer>
       </DockPanel>
-      <DockPanel Margin="16,9,10,0">
+      <DockPanel Margin="10,7,8,0">
        <StackPanel DockPanel.Dock="Top">
-        <DockPanel Margin="0,0,0,5">
-         <Button DockPanel.Dock="Right" Content="{DynamicResource M1.PhotoActions}" Click="M1TogglePhotoActions"/>
-         <TextBlock Text="{DynamicResource M2.PhotoPane}" Style="{StaticResource Workspace.Heading}"/>
-        </DockPanel>
+        <StackPanel Orientation="Horizontal" Margin="1,0,0,7">
+         <ProgressBar x:Name="ReadProgress" Width="92" Height="4" Minimum="0" Foreground="{StaticResource Workspace.Blue}" Visibility="{Binding ElementName=ReadSummary,Path=Visibility}"/>
+         <TextBlock x:Name="ReadSummary" Style="{StaticResource Workspace.Secondary}" FontSize="11" Margin="7,0,0,0"/>
+        </StackPanel>
         <Grid SizeChanged="M2PhotoSearchSized">
          <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -205,7 +235,10 @@
           <ComboBoxItem Content="{DynamicResource L.F5E32AC219194EC2}" />
          </ComboBox>
         </Grid>
-        <TextBlock x:Name="M1SelectionCount" Style="{StaticResource Workspace.Secondary}" Margin="2,5,0,6" TextWrapping="Wrap"/>
+        <DockPanel Margin="0,1" LastChildFill="False">
+         <Button DockPanel.Dock="Right" Content="{DynamicResource M1.PhotoActions}" Style="{StaticResource Workspace.Command}" Click="M1TogglePhotoActions"/>
+         <TextBlock x:Name="M1SelectionCount" DockPanel.Dock="Right" Style="{StaticResource Workspace.Secondary}" Margin="2,0,8,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
         <TextBlock x:Name="PhotoSortStatus" Visibility="Collapsed" />
        </StackPanel>
        <WrapPanel DockPanel.Dock="Bottom" Margin="1,8">
@@ -225,23 +258,23 @@
           <Style TargetType="ListViewItem">
            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
            <Setter Property="ToolTip" Value="{Binding Summary}"/>
-           <Setter Property="MinHeight" Value="54"/>
+           <Setter Property="MinHeight" Value="50"/>
            <Setter Property="Template">
             <Setter.Value><ControlTemplate TargetType="ListViewItem">
-             <Border x:Name="Row" CornerRadius="5" Background="Transparent" Margin="0,1" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+             <Border x:Name="Row" CornerRadius="4" Background="Transparent" Margin="0" BorderThickness="0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
               <Grid>
                <GridViewRowPresenter VerticalAlignment="Center" Content="{TemplateBinding Content}" Columns="{Binding View.Columns,RelativeSource={RelativeSource AncestorType=ListView}}"/>
-               <Border x:Name="SelectionMark" Background="{DynamicResource AccentFillColorDefaultBrush}" Width="3" CornerRadius="2" Height="24" HorizontalAlignment="Left" Visibility="Collapsed"/>
+
               </Grid>
              </Border>
              <ControlTemplate.Triggers>
-              <Trigger Property="ItemsControl.AlternationIndex" Value="1"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/></Trigger>
+              <Trigger Property="ItemsControl.AlternationIndex" Value="1"><Setter TargetName="Row" Property="Background" Value="#18919191"/></Trigger>
               <MultiDataTrigger><MultiDataTrigger.Conditions>
                <Condition Binding="{Binding (ItemsControl.AlternationIndex),RelativeSource={RelativeSource AncestorType=GroupItem}}" Value="1"/>
                <Condition Binding="{Binding (ItemsControl.AlternationIndex),RelativeSource={RelativeSource TemplatedParent}}" Value="0"/>
-              </MultiDataTrigger.Conditions><Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/></MultiDataTrigger>
+              </MultiDataTrigger.Conditions><Setter TargetName="Row" Property="Background" Value="#18919191"/></MultiDataTrigger>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/></Trigger>
-              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/><Setter TargetName="SelectionMark" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#4A919191"/><Setter TargetName="Row" Property="CornerRadius" Value="0"/></Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderThickness" Value="1"/><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/></Trigger>
               <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"/><Condition Binding="{Binding IsSelected,RelativeSource={RelativeSource TemplatedParent}}" Value="True"/></MultiDataTrigger.Conditions>
                <Setter TargetName="Row" Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/><Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
@@ -274,16 +307,17 @@
           <GridView AllowsColumnReorder="False">
            <GridViewColumn Header="{DynamicResource M1.Status}" Width="48">
             <GridViewColumn.CellTemplate><DataTemplate>
-             <TextBlock Text="{Binding StateGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center" ToolTip="{Binding ReadState}" AutomationProperties.Name="{Binding ReadState}">
-              <TextBlock.Style><Style TargetType="TextBlock">
-               <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+             <Border Width="17" Height="17" CornerRadius="9" HorizontalAlignment="Center" ToolTip="{Binding ReadState}" AutomationProperties.Name="{Binding ReadState}">
+              <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
                <Style.Triggers>
-                <DataTrigger Binding="{Binding StateKey}" Value="Draft"><Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding StateKey}" Value="ReadFailed"><Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding StateKey}" Value="ReadOnly"><Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StateKey}" Value="Draft"><Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBrush}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StateKey}" Value="ReadFailed"><Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBrush}"/></DataTrigger>
+                <DataTrigger Binding="{Binding StateKey}" Value="ReadOnly"><Setter Property="Background" Value="{DynamicResource TextFillColorSecondaryBrush}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True"><Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"/></DataTrigger>
                </Style.Triggers>
-              </Style></TextBlock.Style>
-             </TextBlock>
+              </Style></Border.Style>
+              <TextBlock Text="{Binding StateGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SolidBackgroundFillColorBaseBrush}"/>
+             </Border>
             </DataTemplate></GridViewColumn.CellTemplate>
            </GridViewColumn>
            <GridViewColumn Header="{DynamicResource M1.Thumbnail}" Width="65">
@@ -295,10 +329,9 @@
            </GridViewColumn>
            <GridViewColumn x:Name="M1PhotoNameColumn" Header="{DynamicResource M1.Filename}" Width="240">
             <GridViewColumn.CellTemplate><DataTemplate>
-             <StackPanel Margin="0,2">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Text="{Binding Document.FileType}" FontSize="11" Opacity="0.68"/>
-             </StackPanel>
+             <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis">
+              <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding IsSelected,RelativeSource={RelativeSource AncestorType=ListViewItem}}" Value="True"><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+             </TextBlock>
             </DataTemplate></GridViewColumn.CellTemplate>
            </GridViewColumn>
            <GridViewColumn Header="{DynamicResource M1.OriginalTags}" Width="64" DisplayMemberBinding="{Binding OriginalTagCount}" />
@@ -315,30 +348,22 @@
       </DockPanel>
      </DockPanel>
      <GridSplitter Background="{DynamicResource DividerStrokeColorDefaultBrush}" x:Name="M2MetadataSplitter" Grid.Row="1" Grid.Column="1" Width="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" DragCompleted="M2SplitterDragged" AutomationProperties.Name="{DynamicResource M1.Splitter}" />
-     <DockPanel x:Name="M2InspectorPane" Grid.Row="1" Grid.Column="2" Margin="12,9,16,0">
+     <DockPanel x:Name="M2InspectorPane" Grid.Row="1" Grid.Column="2" Margin="10,7,13,0">
       <StackPanel DockPanel.Dock="Top">
-       <DockPanel Margin="0,0,0,5">
-        <Button DockPanel.Dock="Right" Tag="2" Click="M1OpenTool" AutomationProperties.Name="{DynamicResource M2.Title}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" BorderBrush="{DynamicResource AccentTextFillColorSecondaryBrush}" Padding="11,4">
-         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Workspace.NavGlyph}" Text="&#xE9E9;"/><TextBlock Text="{DynamicResource M2.Title}"/></StackPanel>
-        </Button>
-        <Button x:Name="M2DiagnosticDetails" DockPanel.Dock="Right" Content="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="14" Padding="7,3" ToolTip="{DynamicResource M2.Diagnostics}" AutomationProperties.Name="{DynamicResource M2.Diagnostics}" Click="M2ShowInspectorCounts" AutomationProperties.HelpText="{Binding ElementName=InspectorCounts,Path=Text}"/>
+       <DockPanel>
+        <Button x:Name="M2DiagnosticDetails" DockPanel.Dock="Right" Content="&#xE946;" Style="{StaticResource Workspace.Command}" FontFamily="Segoe MDL2 Assets" FontSize="13" ToolTip="{DynamicResource M2.Diagnostics}" AutomationProperties.Name="{DynamicResource M2.Diagnostics}" Click="M2ShowInspectorCounts" AutomationProperties.HelpText="{Binding ElementName=InspectorCounts,Path=Text}"/>
         <TextBlock Text="{DynamicResource M1.Metadata}" Style="{StaticResource Workspace.Heading}"/>
        </DockPanel>
-       <Border CornerRadius="8" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Padding="10,6" Visibility="{Binding ElementName=SelectionInfo,Path=Visibility}">
-        <DockPanel>
-         <local:PhotoThumbnail Document="{Binding ElementName=Photos,Path=SelectedItem.Document}" Width="62" Height="42" Margin="0,0,10,0">
-          <local:PhotoThumbnail.Style><Style TargetType="local:PhotoThumbnail"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding ElementName=Photos,Path=SelectedItems.Count}" Value="1"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding ElementName=M2NarrowNavigation,Path=IsVisible}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></local:PhotoThumbnail.Style>
-         </local:PhotoThumbnail>
-         <StackPanel VerticalAlignment="Center">
-          <TextBlock x:Name="SelectionInfo" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-          <TextBlock Text="{Binding ElementName=Photos,Path=SelectedItem.Summary}" TextTrimming="CharacterEllipsis">
-           <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Workspace.Secondary}">
-            <Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding ElementName=Photos,Path=SelectedItems.Count}" Value="1"><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding ElementName=M2NarrowNavigation,Path=IsVisible}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
-           </Style></TextBlock.Style>
-          </TextBlock>
-         </StackPanel>
-        </DockPanel>
-       </Border>
+       <TextBlock x:Name="SelectionInfo" Style="{StaticResource Workspace.Secondary}" TextTrimming="CharacterEllipsis" Margin="1,0,0,3"/>
+       <DockPanel x:Name="BatchEntryBar" Margin="0,2,0,4">
+        <Button x:Name="WorkspacePresetButton" DockPanel.Dock="Right" Content="{DynamicResource M2.SearchPresets}" Click="OpenWorkspacePresets" Style="{StaticResource Workspace.Command}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="6,0,0,0"/>
+        <Button x:Name="WorkspaceComposeButton" Tag="2" Click="M1OpenTool" AutomationProperties.Name="{DynamicResource M2.Title}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,5" BorderBrush="{DynamicResource AccentTextFillColorSecondaryBrush}" Background="{DynamicResource ControlFillColorDefaultBrush}">
+         <DockPanel><TextBlock DockPanel.Dock="Left" Text="&#xE9E9;" Style="{StaticResource Workspace.NavGlyph}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/><TextBlock DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+          <StackPanel><TextBlock Text="{DynamicResource M2.RuleEntry}" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/><TextBlock x:Name="RuleEntryHint" Text="{DynamicResource M2.Compose}" Style="{StaticResource Workspace.Secondary}" FontSize="11"/></StackPanel>
+         </DockPanel>
+        </Button>
+       </DockPanel>
+       <WrapPanel x:Name="WorkspaceQuickPresets" Margin="0,0,0,3" Visibility="Collapsed"/>
        <TextBlock x:Name="InspectorCounts" Visibility="Collapsed" AutomationProperties.Name="{Binding Text,RelativeSource={RelativeSource Self}}" />
        <TextBlock x:Name="InspectorStatus" TextWrapping="Wrap" />
        <WrapPanel Margin="0,7,0,4" x:Name="M1InspectorModes">
@@ -378,7 +403,7 @@
          <GroupStyle>
           <GroupStyle.HeaderTemplate>
            <DataTemplate>
-            <Border CornerRadius="4" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Margin="0,5,0,1" Padding="8,4">
+            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" Margin="0,5,0,1" Padding="8,5" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"/>
             </Border>
            </DataTemplate>
@@ -392,7 +417,7 @@
          </Style>
         </DataGrid.RowStyle>
         <DataGrid.Columns>
-         <DataGridTemplateColumn Width="0.45*" MinWidth="140" ClipboardContentBinding="{Binding Tag}">
+         <DataGridTemplateColumn Width="0.37*" MinWidth="140" ClipboardContentBinding="{Binding Tag}">
           <DataGridTemplateColumn.CellTemplate>
            <DataTemplate>
             <StackPanel Margin="{DynamicResource M1.RowInset}">
@@ -402,7 +427,7 @@
            </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
          </DataGridTemplateColumn>
-         <DataGridTemplateColumn Width="0.55*" MinWidth="100" ClipboardContentBinding="{Binding Value}">
+         <DataGridTemplateColumn Width="0.63*" MinWidth="100" ClipboardContentBinding="{Binding Value}">
           <DataGridTemplateColumn.CellTemplate>
            <DataTemplate>
             <StackPanel Margin="{DynamicResource M1.RowInset}">
@@ -412,6 +437,7 @@
              <TextBlock Text="{Binding DisplayDateDetail}" FontSize="{DynamicResource M2.DateDetailFontSize}" Opacity="0.68" TextWrapping="Wrap"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding DisplayDateDetail}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
              <TextBlock Text="{Binding DisplayState}" Opacity="0.76" FontSize="{DynamicResource M1.SourceFontSize}" TextWrapping="Wrap">
               <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+               <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding State}" Value="缺失"/><Condition Binding="{Binding HasDraft}" Value="False"/></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed"/></MultiDataTrigger>
                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding State}" Value="已读"/><Condition Binding="{Binding HasDraft}" Value="False"/></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed"/></MultiDataTrigger>
               </Style.Triggers></Style></TextBlock.Style>
              </TextBlock>
@@ -422,7 +448,7 @@
          <DataGridTemplateColumn Width="40">
           <DataGridTemplateColumn.CellTemplate>
            <DataTemplate>
-            <Button Content="{Binding ActionLabel}" IsEnabled="{Binding CanEdit}" ToolTip="{Binding Permission}" AutomationProperties.Name="{Binding ActionDescription}" Tag="{Binding}" Click="M1EditRow" Padding="4,1" MinHeight="24" VerticalAlignment="Center" Background="Transparent" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=DataGridCell}}" BorderThickness="0" />
+            <Button Content="{Binding ActionLabel}" FontFamily="Segoe MDL2 Assets" IsEnabled="{Binding CanEdit}" ToolTip="{Binding Permission}" AutomationProperties.Name="{Binding ActionDescription}" Tag="{Binding}" Click="M1EditRow" Padding="4,1" MinHeight="24" VerticalAlignment="Center" Background="Transparent" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=DataGridCell}}" BorderThickness="0" />
            </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
          </DataGridTemplateColumn>
@@ -709,7 +735,7 @@
    </TabItem>
    <TabItem Header="{DynamicResource L.0D0CBAC2EEE54113}">
     <Grid>
-    <Grid x:Name="M3RenameWorkspace" Margin="10" />
+    <Grid x:Name="M3RenameWorkspace" Background="{DynamicResource LayerFillColorAltBrush}" Margin="10" />
     <Grid x:Name="M3RenameParking" Visibility="Collapsed">
      <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />

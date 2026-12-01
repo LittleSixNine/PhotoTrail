@@ -33,7 +33,7 @@ public partial class MainWindow
     }
     void RefreshM1Shell()
     {
-        if (M1DraftCount is null) return;
+        if (WorkspaceQuickPresets is null || MetadataGrid is null) return;
         RefreshM2MetadataLayout();
         RefreshM4Map();
         if (workflowBody is not null) workflowBody.IsEnabled = !busy && !renameRecoveryRequired;
@@ -45,11 +45,26 @@ public partial class MainWindow
         M1TaskPanel.Visibility = busy || importRunning || checkingEnvironment ? Visibility.Visible : Visibility.Collapsed;
         ImportPending.Visibility = importRunning ? Visibility.Visible : Visibility.Collapsed;
         M1SelectionCount.Text = L10n.Message(M1Format("SelectedPhotoCount", Selected.Length, Photos.Items.Count));
-        int pending = photos.Sum(r => MetadataInspector.PendingFields(r.Document));
-        M1DraftCount.Text = L10n.Message(pending == 0 ? M1Text("NoDraft") : M1Format("DraftSummary", photos.Count(r => r.Document.Draft.Count > 0), pending));
+        int pending=0,edited=0,read=0,failed=0;
+        foreach(var photo in photos)
+        {
+            var doc=photo.Document;
+            if(doc.InspectionError.Length>0)failed++;
+            else if(doc.Inspection is not null)read++;
+            if(doc.Draft.Count==0)continue;
+            edited++;pending+=MetadataInspector.PendingFields(doc);
+        }
+        ReadProgress.Maximum=Math.Max(1,photos.Count);
+        ReadProgress.Value=read+failed;
+        ReadSummary.Text=M1Format("ReadSummary",read,photos.Count,failed);
+        ReadSummary.Visibility=photos.Count==0?Visibility.Collapsed:Visibility.Visible;
+        BatchEntryBar.IsEnabled=WorkspaceQuickPresets.IsEnabled=!busy&&!renameRecoveryRequired;
+        WorkspaceQuickPresets.Visibility=WorkspaceQuickPresets.Children.Count>0 && Selected.Length>0 && !narrowMetadata?Visibility.Visible:Visibility.Collapsed;
+        RuleEntryHint.Visibility=narrowMetadata?Visibility.Collapsed:Visibility.Visible;
+        M1DraftCount.Text = L10n.Message(pending == 0 ? M1Text("NoDraft") : M1Format("DraftSummary", edited, pending));
         M1PhotoEmpty.Visibility = photos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         M1InspectorEmpty.Visibility = Selected.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        foreach(var control in new FrameworkElement[]{SelectionInfo,M2DiagnosticDetails,M1InspectorModes,M1FieldSearchBox})control.Visibility=Selected.Length==0?Visibility.Collapsed:Visibility.Visible;
+        foreach(var control in new FrameworkElement[]{SelectionInfo,BatchEntryBar,M2DiagnosticDetails,M1InspectorModes,M1FieldSearchBox})control.Visibility=Selected.Length==0?Visibility.Collapsed:Visibility.Visible;
         InspectorStatus.Visibility=Selected.Length>0&&InspectorStatus.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
         MetadataGrid.Visibility = Selected.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         M1EditSelectedFields.IsEnabled = !busy && !renameRecoveryRequired && MetadataGrid.SelectedItems.OfType<InspectorRow>().Any(r => r.CanEdit);
@@ -58,7 +73,12 @@ public partial class MainWindow
     }
     void M1PhotoTableSized(object sender, SizeChangedEventArgs e)
     {
-        if (M1PhotoNameColumn is not null) M1PhotoNameColumn.Width = Math.Max(120, e.NewSize.Width - 274);
+        if(Photos?.View is not GridView view || view.Columns.Count!=5)return;
+        double width=Math.Max(365,e.NewSize.Width-SystemParameters.VerticalScrollBarWidth-10);
+        view.Columns[0].Width=Math.Clamp(width*.10,44,92);
+        view.Columns[1].Width=Math.Clamp(width*.17,62,126);
+        view.Columns[3].Width=view.Columns[4].Width=Math.Clamp(width*.14,64,118);
+        M1PhotoNameColumn.Width=Math.Max(105,width-view.Columns[0].Width-view.Columns[1].Width-view.Columns[3].Width-view.Columns[4].Width);
     }
     void M1TogglePhotoActions(object sender, RoutedEventArgs e) => M1PhotoSidebar.Visibility = M1PhotoSidebar.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
     void M1InspectorModeSelected(object sender, RoutedEventArgs e)

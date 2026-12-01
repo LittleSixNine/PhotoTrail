@@ -38,7 +38,7 @@ public sealed record InspectorRow(string Section,string Name,string Tag,string V
     public string DraftLabel {get;init;}="";
     public string DisplayValue=>Value.Length==0?(State.Contains("未读")||State.Contains("失败")||State.Contains("过期")?StateLabel.Length>0?StateLabel:State:MissingLabel):Value;
     public string DisplayState=>(HasDraft?"● "+DraftLabel+" · ":"")+(StateLabel.Length>0?StateLabel:State);
-    public string ActionLabel=>CanEdit?"✎":"🔒";
+    public string ActionLabel=>CanEdit?"\uE70F":"\uE72E";
     string DisplayTag=>EditTag??Tag.Split(" / ",StringSplitOptions.None)[^1];
     public bool IsFilePath => DisplayTag is "File:FilePath" or "System:FilePath";
     public bool IsDate=>VerifiedMetadataDates.IsDate(DisplayTag)||MetadataTimes.IsSystem(DisplayTag)||MetadataTimes.IsPartial(DisplayTag);

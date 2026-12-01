@@ -1,3 +1,7 @@
+## Áreas de trabalho do Windows · 2026-12-02
+
+A tela de metadados reúne o progresso da leitura, a seleção e as regras em lote. O inspetor permite abrir predefinições salvas. A prévia de renomeação exibe uma miniatura ao lado dos nomes original e proposto. No mapa, as camadas ficam à esquerda da barra de ferramentas e ⋯ abre os demais comandos.
+
 ## Resultados da importação · 2026-12-02
 
 A importação verifica se o conteúdo corresponde à extensão. Ao concluir ou cancelar, a barra de status mostra quantas fotos foram aceitas. Em caso de erro, abra **Detalhes da importação** para ver os arquivos afetados e os motivos.

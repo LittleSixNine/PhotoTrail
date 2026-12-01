@@ -40,6 +40,9 @@ static partial class Program
         var fields = Control<DataGrid>("MetadataGrid");
         await Responsive();
         Check(fields.IsVisible && fields.Items.Count > 0, "selected photo displays metadata");
+        var progress = Control<ProgressBar>("ReadProgress");
+        Check(progress.IsVisible && progress.Maximum == photos.Items.Count && progress.Value == photos.Items.Count, "read progress matches imported photos");
+        Check(Control<Button>("WorkspaceComposeButton").IsVisible && Control<Button>("WorkspacePresetButton").IsVisible, "batch rules and saved presets reachable from inspector");
         var navigation = Control<RadioButton>("MetadataNavigation");
         var actions = Control<WrapPanel>("M1TopActions");
         var lastTab = Control<RadioButton>("RenameNavigation");
@@ -54,6 +57,12 @@ static partial class Program
         await RenameWait();
         Check(Control<DataGrid>("RenamePreview").Items.Count >= 3,"rename shows selected photo names");
         await Capture("rename");
+        var renameTable = Control<DataGrid>("RenamePreview");
+        var thumbnailCell = (ContentPresenter)renameTable.Columns.OfType<DataGridTemplateColumn>().First().GetCellContent(renameTable.Items[0]);
+        var thumbnail = (PhotoTrail.Windows.PhotoThumbnail)VisualTreeHelper.GetChild(thumbnailCell, 0);
+        var sourcePath = renameTable.Items[0].GetType().GetProperty("Source")?.GetValue(renameTable.Items[0]) as string;
+        Check(sourcePath is not null && thumbnail.Document?.FilePath == sourcePath, "rename preview thumbnail resolves the row source");
+        Check(((Image)thumbnail.Children[0]).Source is not null, "rename thumbnail rendered");
         photos.SelectedIndex = -1;
         photos.SelectedIndex = 0;
         Check(Control<DataGrid>("RenamePreview").IsVisible, "rename preview visible");

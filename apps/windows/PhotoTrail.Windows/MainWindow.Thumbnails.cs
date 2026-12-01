@@ -21,7 +21,7 @@ public partial class MainWindow
             SyncPhotoStrip();RefreshMatchPhoto();bool previous=stripSelectionChange;stripSelectionChange=preserveView;try{_=PostPhotosAsync();}finally{stripSelectionChange=previous;}
         });
     }
-    internal bool ThumbnailConsumerCurrent(PhotoDocument document)=>photos.Any(r=>ReferenceEquals(r.Document,document));
+    internal bool ThumbnailConsumerCurrent(PhotoDocument document)=>ReferenceEquals(sessionDocuments.GetValueOrDefault(document.FilePath),document);
     internal async Task<BitmapSource> LoadThumbnailAsync(PhotoDocument document,int pixels,double dpi,bool preview,CancellationToken token)
     {
         if(!PhotoPreview.SupportsWic(document.FileType)&&!ImportSource.Raw(document.FileType))throw new NotSupportedException(L10n.Text("本机解码或合法内嵌预览不可用；元数据读取资格独立。"));

@@ -88,8 +88,9 @@ public partial class MainWindow
         if(SelectionInfo is null)return;
         SelectionInfo.ToolTip=L10n.Message(selectionSummaryText);
         System.Windows.Automation.AutomationProperties.SetHelpText(SelectionInfo,(string)SelectionInfo.ToolTip);
+        var summary=L10n.Message(selectionSummaryText.Split('\n')[0]);
         SelectionInfo.Text=Photos.SelectedItems.Count==1 && Photos.SelectedItem is PhotoRow row
-            ? row.Name : L10n.Message(selectionSummaryText.Split('\n')[0]);
+            ? row.Name+"  ·  "+summary : summary;
     }
     void M2ShowInspectorCounts(object sender,RoutedEventArgs e)=>MessageBox.Show(this,InspectorCounts.Text+(InspectorStatus.Text.Length>0?"\n"+InspectorStatus.Text:""),WText("Diagnostics"),MessageBoxButton.OK,MessageBoxImage.Information);
     void OpenWorkflowFields(IEnumerable<InspectorRow> selection)

@@ -1,3 +1,7 @@
+## Áreas de trabajo de Windows · 2026-12-02
+
+La vista de metadatos reúne el progreso de lectura, la selección y las reglas por lotes. El inspector permite abrir ajustes guardados. La vista de cambio de nombre muestra una miniatura junto a los nombres original y propuesto. En el mapa, las capas están a la izquierda de la barra y ⋯ reúne más comandos.
+
 ## Resultados de importación · 2026-12-02
 
 La importación comprueba que el contenido corresponda a la extensión. Al terminar o cancelar, la barra de estado muestra cuántas fotos se aceptaron. Si hay errores, abre **Detalles de importación** para ver los archivos afectados y las causas.

@@ -21,7 +21,32 @@ public partial class MainWindow
         UpdateMetadataPresetButton.IsEnabled=available&&currentMetadataPreset is not null;
         PresetLibraryStatus.Text=L10n.Message(presetLibraryError.Length>0?presetLibraryError:L10n.Format("库中 {0} 项；当前 {1}{2}{3} · {4} 条操作。管理不会应用照片。",metadataPresets?.Entries.Count??0,(currentMetadataPreset is null?L10n.Text("未保存预设"):L10n.Text("已保存预设")),(PresetChainDirty?L10n.Text(" · 有未保存修改"):""),(presetEditorDirty?L10n.Text(" · 有未编排参数"):""),presetOperations.Count));
     }
-    void RefreshPresetList(){fillingPresetLibrary=true;try{MetadataPresetList.ItemsSource=metadataPresets?.Entries;MetadataPresetList.SelectedItem=metadataPresets?.Entries.FirstOrDefault(e=>e.Id==currentMetadataPreset);FilterWorkflowPresets();}finally{fillingPresetLibrary=false;}RefreshPresetLibraryControls();}
+    void RefreshPresetList(){fillingPresetLibrary=true;try{MetadataPresetList.ItemsSource=metadataPresets?.Entries;MetadataPresetList.SelectedItem=metadataPresets?.Entries.FirstOrDefault(e=>e.Id==currentMetadataPreset);FilterWorkflowPresets();}finally{fillingPresetLibrary=false;}RefreshWorkspacePresets();RefreshPresetLibraryControls();}
+    void OpenWorkspacePresets(object sender,RoutedEventArgs e)
+    {
+        OpenWorkflow();
+        if(metadataWindow is null || busy || renameRecoveryRequired)return;
+        if(sender is System.Windows.Controls.Button {Tag:MetadataPresetEntry entry})
+        {
+            if(workflowPresetSearch is not null)workflowPresetSearch.Clear();
+            MetadataPresetList.SelectedItem=entry;
+            MetadataPresetList.ScrollIntoView(entry);
+            MetadataPresetList.Focus();
+        }
+        else workflowPresetSearch?.Focus();
+    }
+    void RefreshWorkspacePresets()
+    {
+        if(WorkspaceQuickPresets is null)return;
+        WorkspaceQuickPresets.Children.Clear();
+        foreach(var entry in metadataPresets?.Entries.Take(3)??[])
+        {
+            var button=new System.Windows.Controls.Button{Content=entry.Preset.Name,Tag=entry,MaxWidth=165,ToolTip=entry.Preset.Name,Style=(Style)FindResource("Workspace.Command")};
+            button.SetResourceReference(ForegroundProperty,"AccentTextFillColorPrimaryBrush");
+            button.Click+=OpenWorkspacePresets;WorkspaceQuickPresets.Children.Add(button);
+        }
+        WorkspaceQuickPresets.Visibility=WorkspaceQuickPresets.Children.Count>0 && Selected.Length>0 && !narrowMetadata?Visibility.Visible:Visibility.Collapsed;
+    }
     void LoadMetadataPresets(){restoreMetadataPresetPending=true;try{metadataPresets=MetadataPresetLibrary.Open(MetadataPresetLibrary.DefaultPath);presetLibraryError="";}catch(Exception error){metadataPresets=null;presetLibraryError="库未载入，原件保留："+error.Message;}RefreshPresetList();}
     void LibraryAction(Action action){if(busy||renameRecoveryRequired)return;try{action();}catch(Exception error){presetLibraryError="库操作未完成；编辑及照片草稿保留："+error.Message;}RefreshPresetLibraryControls();}
     async Task LibraryActionAsync(Func<Task> action) {

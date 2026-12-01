@@ -1,3 +1,7 @@
+## Windows workspace layout · 2026-12-02
+
+The metadata inspector exposes batch rules and up to three saved presets. Opening a preset still uses the editor and its existing draft checks. Read progress counts inspected photos and reports failures separately. Rename thumbnails use the source file during preview and the current file after execution. The map retains its Windows provider, sidebar and photo strip.
+
 ## 2026-12-02 · Windows 导入结果
 
 文件内容须匹配该扩展名对应的类型，JPEG 支持 .jpg、.jpeg 和 .jpe，扩展名不区分大小写。失败或取消后，状态栏显示实际接纳数；有失败时可展开「导入详情」查看本次记录的文件及原因。

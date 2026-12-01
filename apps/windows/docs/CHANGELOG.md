@@ -1,3 +1,7 @@
+## 2026-12-02 · Windows visual alignment
+
+Aligned the metadata inspector, map photo panel and rename results with the Mac reference. The compact window still switches between the photo list and fields. Rename previews use real session thumbnails.
+
 ## 2026-12-02 · Windows 导入与多选修复
 
 修复错扩展名照片被接纳、导入失败和取消结果不可见的问题。批量选择照片时减少重复字段计算和照片条刷新。

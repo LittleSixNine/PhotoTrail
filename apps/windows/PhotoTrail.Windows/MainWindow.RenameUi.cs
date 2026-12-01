@@ -37,7 +37,7 @@ public partial class MainWindow
     readonly Dictionary<string,string[]> m3Steps=new(StringComparer.OrdinalIgnoreCase);
     bool M3InvalidInputs=>m3RawError is not null||m3Cards.Any(c=>c.Invalid.Count>0);
     string M3(string key)=>TryFindResource("M3"+key) as string??key;
-    Button M3Button(string key,RoutedEventHandler handler) {var b=new Button{Content=M3(key),Margin=new(2),Padding=new(7,4,7,4)};AutomationProperties.SetName(b,M3(key));b.Click+=handler;return b;}
+    Button M3Button(string key,RoutedEventHandler handler) {var b=new Button{Style=(Style)FindResource("Workspace.Command"),Content=M3(key),Margin=new(2),Padding=new(7,4,7,4)};AutomationProperties.SetName(b,M3(key));b.Click+=handler;return b;}
     static void M3Detach(FrameworkElement item) {
         if(item.Parent is Panel p)p.Children.Remove(item);
         else if(item.Parent is Decorator d)d.Child=null;
@@ -58,20 +58,20 @@ public partial class MainWindow
         if(m3Ready)return;m3Ready=true;
         var outer=M3RenameWorkspace;outer.RowDefinitions.Add(new(){Height=GridLength.Auto});outer.RowDefinitions.Add(new());
         m3Narrow=new(){Visibility=Visibility.Collapsed};m3Narrow.Children.Add(M3Button("Rules",(_,_)=>{m3ShowResults=false;M3Size();}));m3Narrow.Children.Add(M3Button("Results",(_,_)=>{m3ShowResults=true;M3Size();}));outer.Children.Add(m3Narrow);
-        m3Columns=new Grid();Grid.SetRow(m3Columns,1);outer.Children.Add(m3Columns);m3Columns.ColumnDefinitions.Add(new(){Width=new(350),MinWidth=320,MaxWidth=420});m3Columns.ColumnDefinitions.Add(new(){Width=new(6)});m3Columns.ColumnDefinitions.Add(new(){MinWidth=480});
+        m3Columns=new Grid();Grid.SetRow(m3Columns,1);outer.Children.Add(m3Columns);m3Columns.ColumnDefinitions.Add(new(){Width=new(22,GridUnitType.Star),MinWidth=245,MaxWidth=420});m3Columns.ColumnDefinitions.Add(new(){Width=new(6)});m3Columns.ColumnDefinitions.Add(new(){Width=new(78,GridUnitType.Star),MinWidth=480});
         var left=new DockPanel{LastChildFill=true};m3Left=left;m3Columns.Children.Add(left);
         var head=new StackPanel{Margin=new(0,0,8,8)};DockPanel.SetDock(head,Dock.Top);left.Children.Add(head);
         head.Children.Add(new TextBlock { Text=M3("Current"), Style=(Style)FindResource("Workspace.Heading") });
         var schemeDetails=new StackPanel();
-        var name=new TextBlock { FontSize=16, FontWeight=FontWeights.SemiBold, TextTrimming=TextTrimming.CharacterEllipsis };
+        var name=new TextBlock { FontSize=18, FontWeight=FontWeights.SemiBold, TextTrimming=TextTrimming.CharacterEllipsis };
         name.SetBinding(TextBlock.TextProperty,new Binding("Text"){Source=RenameSchemeName});
         schemeDetails.Children.Add(name);
         var summary=new TextBlock { Style=(Style)FindResource("Workspace.Secondary"), TextWrapping=TextWrapping.Wrap, Margin=new(0,3,0,0) };
         summary.SetBinding(TextBlock.TextProperty,new Binding("Text"){Source=RenameSchemeStatus});
         schemeDetails.Children.Add(summary);
-        var schemeCard=new Border { Child=schemeDetails, Margin=new(0,8,0,6), Padding=new(12,9,12,9), CornerRadius=new(6), BorderThickness=new(3,0,0,0) };
-        schemeCard.SetResourceReference(Border.BorderBrushProperty,"AccentFillColorDefaultBrush");
-        schemeCard.SetResourceReference(Border.BackgroundProperty,"SubtleFillColorSecondaryBrush");
+        var schemeCard=new Border { Child=schemeDetails, Margin=new(0,8,0,6), Padding=new(12,9,12,9), CornerRadius=new(9), BorderThickness=new(1) };
+        schemeCard.SetResourceReference(Border.BorderBrushProperty,"DividerStrokeColorDefaultBrush");
+        if(!SystemParameters.HighContrast)schemeCard.Background=new LinearGradientBrush(Color.FromArgb(43,140,116,235),Color.FromArgb(22,121,138,223),35);
         head.Children.Add(schemeCard);
         m3Commands=new StackPanel();head.Children.Add(m3Commands);var bar=new WrapPanel();m3Commands.Children.Add(bar);bar.Children.Add(M3Button("Library",(_,_)=>M3SchemeLibrary()));bar.Children.Add(M3Button("Add",(_,_)=>M3AddAction()));bar.Children.Add(M3Button("Advanced",(_,_)=>M3Advanced()));
         m3CardError=new TextBlock{TextWrapping=TextWrapping.Wrap,Foreground=Brushes.Firebrick,Margin=new(2,5,2,5)};head.Children.Add(new ScrollViewer{Content=m3CardError,MaxHeight=88,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});m3LocateError=new Button{Content=L10n.Text("定位首个错误"),HorizontalAlignment=HorizontalAlignment.Left,Visibility=Visibility.Collapsed};AutomationProperties.SetName(m3LocateError,L10n.Text("定位首个错误"));m3LocateError.Click+=(_,_)=>M3LocateProblem();head.Children.Add(m3LocateError);
@@ -79,11 +79,11 @@ public partial class MainWindow
         m3Splitter=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,ResizeBehavior=GridResizeBehavior.PreviousAndNext};Grid.SetColumn(m3Splitter,1);m3Columns.Children.Add(m3Splitter);
         var right=new DockPanel{Margin=new(8,0,0,0),LastChildFill=true};m3Right=right;m3ResultScroll=new ScrollViewer{Content=right,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetColumn(m3ResultScroll,2);m3Columns.Children.Add(m3ResultScroll);m3Columns.SizeChanged+=(_,_)=>M3Size();
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);right.Children.Add(top);top.Children.Add(new TextBlock { Text=L10n.Text("重命名预览"), Style=(Style)FindResource("Workspace.Heading") });
-        top.Children.Add(new TextBlock { Text=M3("Scope"), Style=(Style)FindResource("Workspace.Secondary"), TextWrapping=TextWrapping.Wrap, Margin=new(0,4,0,2) });
+        top.ToolTip=M3("Scope");
         var processing=new WrapPanel{Margin=new(0,6,0,0)};m3Processing=processing;top.Children.Add(processing);processing.Children.Add(M3Button("Refresh",RefreshRenameOrder));M3Move(processing,RenameProcessingSort);M3Move(processing,RenameDescending);processing.Children.Add(M3Button("Input",(_,_)=>M3InputSettings()));
         var viewing=new WrapPanel();m3Viewing=viewing;top.Children.Add(viewing);M3Move(viewing,RenameViewOrder);M3Move(viewing,RenameViewFilter);viewing.Children.Add(M3Button("Groups",(_,_)=>M3GroupOrder()));
-        top.Children.Add(new TextBlock{Text=M3("OrderNotice"),TextWrapping=TextWrapping.Wrap,Opacity=.7,Margin=new(2,4,2,7)});
-        var bottom=new StackPanel{Margin=new(0,6,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);right.Children.Add(bottom);var execute=new WrapPanel();bottom.Children.Add(execute);M3Move(execute,FreezeRenameButton);M3Move(execute,ExecuteRenameButton);m3HistoryButton=M3Button("History",(_,_)=>M3History());execute.Children.Add(m3HistoryButton);M3Move(bottom,RenameOrderStatus);M3Move(bottom,RenameStatus);
+        viewing.ToolTip=M3("OrderNotice");
+        var bottom=new StackPanel{Margin=new(0,6,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);right.Children.Add(bottom);var execute=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};bottom.Children.Add(execute);M3Move(execute,FreezeRenameButton);M3Move(execute,ExecuteRenameButton);m3HistoryButton=M3Button("History",(_,_)=>M3History());execute.Children.Add(m3HistoryButton);M3Move(bottom,RenameOrderStatus);M3Move(bottom,RenameStatus);
         M3Move(right,RenamePreview);RenamePreview.MinWidth=0;
         RenamePreview.GridLinesVisibility=DataGridGridLinesVisibility.Horizontal;
         RenamePreview.SetResourceReference(DataGrid.HorizontalGridLinesBrushProperty,"DividerStrokeColorDefaultBrush");
@@ -91,11 +91,14 @@ public partial class MainWindow
         var previewCell=new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
         previewCell.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty,VerticalAlignment.Center));
         RenamePreview.CellStyle=previewCell;
-        RenamePreview.MinRowHeight=32;
-        RenamePreview.Columns.Clear();RenamePreview.Columns.Add(new DataGridTextColumn{Header=M3("Original"),Binding=new Binding("OriginalName"),Width=new(1,DataGridLengthUnitType.Star),MinWidth=100});m3StepColumn=new(){Header=M3("SelectStep"),MinWidth=100,Width=new(1,DataGridLengthUnitType.Star)};RenamePreview.Columns.Add(m3StepColumn);RenamePreview.Columns.Add(new DataGridTextColumn{Header=M3("Final"),Binding=new Binding("NewName"),Width=new(1,DataGridLengthUnitType.Star),MinWidth=100});RenamePreview.Columns.Add(new DataGridTextColumn{Header=M3("State"),Binding=new Binding("Status"){Converter=(IValueConverter)FindResource("LocalizedDisplay")},Width=145});
+        RenamePreview.MinRowHeight=39;
+        RenamePreview.BorderThickness=new Thickness(0);
+        RenamePreview.Columns.Clear();
+        RenamePreview.Columns.Add(new DataGridTemplateColumn{Header=M1Text("Thumbnail"),Width=62,IsReadOnly=true,CanUserSort=false,CellTemplate=(DataTemplate)FindResource("Workspace.RenameThumbnail")});
+        RenamePreview.Columns.Add(new DataGridTextColumn{Header=M3("Original"),Binding=new Binding("OriginalName"),Width=new(1,DataGridLengthUnitType.Star),MinWidth=100});m3StepColumn=new(){Header=M3("SelectStep"),MinWidth=100,Width=new(1,DataGridLengthUnitType.Star)};RenamePreview.Columns.Add(m3StepColumn);RenamePreview.Columns.Add(new DataGridTextColumn{Header=M3("Final"),Binding=new Binding("NewName"),Width=new(1,DataGridLengthUnitType.Star),MinWidth=100});RenamePreview.Columns.Add(new DataGridTextColumn{Header=M3("State"),Binding=new Binding("Status"){Converter=(IValueConverter)FindResource("LocalizedDisplay")},Width=145});
         M3RenameWorkspace.SizeChanged+=(_,_)=>M3Size();M3LoadCards();M3Size();M3RefreshEnabled();
     }
-    void M3Size(){if(m3Columns is null||m3Left is null||m3Right is null||m3ResultScroll is null||m3Narrow is null||m3Splitter is null)return;bool narrow=M3RenameWorkspace.ActualWidth<850;m3Narrow.Visibility=narrow?Visibility.Visible:Visibility.Collapsed;m3Splitter.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;m3Left.Visibility=narrow&&m3ShowResults?Visibility.Collapsed:Visibility.Visible;m3Right.Visibility=m3ResultScroll.Visibility=narrow&&!m3ShowResults?Visibility.Collapsed:Visibility.Visible;m3Columns.ColumnDefinitions[0].MinWidth=narrow?0:320;m3Columns.ColumnDefinitions[0].MaxWidth=narrow?double.PositiveInfinity:420;m3Columns.ColumnDefinitions[0].Width=narrow?new(1,GridUnitType.Star):new(350);m3Columns.ColumnDefinitions[1].Width=new(narrow?0:6);m3Columns.ColumnDefinitions[2].MinWidth=narrow?0:480;m3Columns.ColumnDefinitions[2].Width=narrow?new(0):new(1,GridUnitType.Star);Grid.SetColumn(m3ResultScroll,narrow?0:2);m3Right.Height=Math.Max(520,m3Columns.ActualHeight);}
+    void M3Size(){if(m3Columns is null||m3Left is null||m3Right is null||m3ResultScroll is null||m3Narrow is null||m3Splitter is null)return;bool narrow=M3RenameWorkspace.ActualWidth<850;m3Narrow.Visibility=narrow?Visibility.Visible:Visibility.Collapsed;m3Splitter.Visibility=narrow?Visibility.Collapsed:Visibility.Visible;m3Left.Visibility=narrow&&m3ShowResults?Visibility.Collapsed:Visibility.Visible;m3Right.Visibility=m3ResultScroll.Visibility=narrow&&!m3ShowResults?Visibility.Collapsed:Visibility.Visible;bool modeChanged=narrow!=(m3Columns.ColumnDefinitions[2].Width.Value==0);m3Columns.ColumnDefinitions[0].MinWidth=narrow?0:245;m3Columns.ColumnDefinitions[0].MaxWidth=narrow?double.PositiveInfinity:420;if(modeChanged)m3Columns.ColumnDefinitions[0].Width=new(narrow?1:22,GridUnitType.Star);m3Columns.ColumnDefinitions[1].Width=new(narrow?0:6);m3Columns.ColumnDefinitions[2].MinWidth=narrow?0:480;if(modeChanged)m3Columns.ColumnDefinitions[2].Width=narrow?new(0):new(78,GridUnitType.Star);Grid.SetColumn(m3ResultScroll,narrow?0:2);m3Right.Height=Math.Max(520,m3Columns.ActualHeight);}
     void M3LoadCards(){if(!m3Ready||m3Writing)return;try{var rules=RenamePlan.ParseRules(RenameRules.Text);m3Cards.Clear();m3Cards.AddRange(rules.Select(r=>new RenameCard(r)));m3RawError=null;m3Selected=m3Cards.FirstOrDefault();}catch(Exception e){m3RawError=e.Message;m3Cards.Clear();m3Selected=null;}M3RenderCards();}
     void M3Commit(){m3RawError=null;m3Writing=true;try{var next=RenamePlan.EncodeEditorRules(m3Cards.Select(c=>c.Rule));if(next!=RenameRules.Text)RenameRules.Text=next;else RenameRulesChanged(this,new RoutedEventArgs());}finally{m3Writing=false;}M3MarkSelected();M3ShowErrors();M3StepBinding();}
     void M3ShowErrors(){if(m3CardError is null)return;var errors=M3Problems();m3CardError.Text=m3RawError??string.Join("\n",errors);if(errors.Length==0&&m3RawError is null)try{RenamePlan.ValidateRules(RenameRules.Text);}catch(ArgumentException e){m3CardError.Text=L10n.Message(e.Message);}if(m3LocateError is not null)m3LocateError.Visibility=errors.Length>0?Visibility.Visible:Visibility.Collapsed;foreach(var c in m3Cards)if(c.Summary is not null){var problem=M3RuleProblem(c);c.Summary.Text=(problem.Length>0?"⚠ ":"")+M3CardSummary(c);c.Summary.Visibility=c.Summary.Text.Length==0?Visibility.Collapsed:Visibility.Visible;c.Summary.ToolTip=problem.Length>0?problem:M3CardSummary(c);}}

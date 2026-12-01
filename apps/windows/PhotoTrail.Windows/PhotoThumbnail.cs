@@ -11,6 +11,7 @@ public sealed class PhotoThumbnail : Grid
     public static readonly DependencyProperty DocumentProperty=DependencyProperty.Register(nameof(Document),typeof(PhotoDocument),typeof(PhotoThumbnail),new PropertyMetadata(null,(d,e)=>((PhotoThumbnail)d).Refresh()));
     public PhotoDocument? Document{get=>(PhotoDocument?)GetValue(DocumentProperty);set=>SetValue(DocumentProperty,value);}
     public bool Strip{get;set;}
+    public bool RenameResult{get;set;}
     readonly Image image=new(){Stretch=Stretch.Uniform};readonly TextBlock status=new(){Text=L10n.Text("准备缩略图"),TextWrapping=TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,FontSize=11};CancellationTokenSource? request;int revision;
     MainWindow? owner;
     Grid? backplates;
@@ -47,10 +48,15 @@ public sealed class PhotoThumbnail : Grid
         AutomationProperties.SetName(countBadge,L10n.Format("已选择 {0} 张照片",count));
         countBadge.Visibility=count>0?Visibility.Visible:Visibility.Collapsed;
     }
-    public PhotoThumbnail(){Children.Add(image);Children.Add(status);Loaded+=(_,_)=>{owner=Window.GetWindow(this) as MainWindow;if(owner is not null)owner.ThumbnailsChanged+=Refresh;Refresh();};Unloaded+=(_,_)=>{if(owner is not null)owner.ThumbnailsChanged-=Refresh;owner=null;request?.Cancel();request?.Dispose();request=null;revision++;};SizeChanged+=(_,_)=>{if(Strip)Refresh();};}
+    public PhotoThumbnail(){DataContextChanged+=(_,_)=>{if(RenameResult)Refresh();};Children.Add(image);Children.Add(status);Loaded+=(_,_)=>{owner=Window.GetWindow(this) as MainWindow;if(owner is not null)owner.ThumbnailsChanged+=Refresh;Refresh();};Unloaded+=(_,_)=>{if(owner is not null)owner.ThumbnailsChanged-=Refresh;owner=null;request?.Cancel();request?.Dispose();request=null;revision++;};SizeChanged+=(_,_)=>{if(Strip)Refresh();};}
     protected override void OnDpiChanged(DpiScale oldDpi,DpiScale newDpi){base.OnDpiChanged(oldDpi,newDpi);Refresh();}
     internal async void Refresh()
     {
+        if(RenameResult && owner is not null)
+        {
+            var next=owner.RenameThumbnailDocument(DataContext);
+            if(!ReferenceEquals(next,Document)){Document=next;return;}
+        }
         if(Document is not {} document){request?.Cancel();revision++;image.Source=null;status.Visibility=Visibility.Collapsed;ToolTip=null;return;}
         if(!IsLoaded||Window.GetWindow(this) is not MainWindow window)return;
         request?.Cancel();request?.Dispose();request=new();var token=request.Token;var generation=++revision;var dpi=VisualTreeHelper.GetDpi(this).DpiScaleX;var pixels=ThumbnailLoader.Pixels(Strip?Math.Max(160,ActualWidth):80,dpi,Strip);image.Source=null;status.Visibility=Visibility.Visible;status.Text=L10n.Text("准备缩略图");

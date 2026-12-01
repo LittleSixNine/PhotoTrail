@@ -89,4 +89,5 @@
  <system:String x:Key="M2.NoTimezone">时区未记录</system:String>
  <system:String x:Key="M2.PhotoPane">照片列表</system:String>
  <system:String x:Key="M2.InspectorPane">字段检查器</system:String>
+ <system:String x:Key="M2.RuleEntry">复合批量规则</system:String>
 </ResourceDictionary>

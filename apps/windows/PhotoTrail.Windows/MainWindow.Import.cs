@@ -68,16 +68,24 @@ public partial class MainWindow
     void PrioritizeImport(object sender,SelectionChangedEventArgs e){if(ImportPending.SelectedItem is ImportSource source)importQueue?.Prioritize(source.Path);}
     void ImportOptionsChanged(object sender,RoutedEventArgs e){if(!IsLoaded||restoringSettings)return;settings=settings with{RecursiveImport=ImportRecursive.IsChecked==true,PairImport=ImportPair.IsChecked==true};SaveSettings();ImportProgress.Text=L10n.Text("导入选项已保存，仅作用下一次导入；当前队列和既有成员不重组。");}
     readonly Dictionary<string,HashSet<PhotoRow>> pairMembers=new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,PhotoDocument> sessionDocuments=new(StringComparer.OrdinalIgnoreCase);
+    internal PhotoDocument? RenameThumbnailDocument(object? row)
+    {
+        var path=row switch{RenameFile file=>file.Source,RenameOutcome outcome=>outcome.Current,_=>null};
+        return path is null?null:sessionDocuments.GetValueOrDefault(path);
+    }
     void PhotoPairsChanged(object? sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs change)
     {
         if(change.Action==System.Collections.Specialized.NotifyCollectionChangedAction.Move)return;
-        if(change.Action==System.Collections.Specialized.NotifyCollectionChangedAction.Reset){pairMembers.Clear();return;}
+        if(change.Action==System.Collections.Specialized.NotifyCollectionChangedAction.Reset){pairMembers.Clear();sessionDocuments.Clear();return;}
         var affected=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void UpdateMembers(System.Collections.IList? items,bool adding)
         {
             if(items is null)return;
             foreach(PhotoRow row in items)
             {
+                if(adding)sessionDocuments[row.Document.FilePath]=row.Document;
+                else sessionDocuments.Remove(row.Document.FilePath);
                 if(!row.PairEligible || (row.Document.FileType!="JPEG" && !ImportSource.Raw(row.Document.FileType)))continue;
                 var stem=ImportSource.Stem(row.Document.FilePath);
                 if(!pairMembers.TryGetValue(stem,out var members))
