@@ -94,7 +94,7 @@ enum PhotoCopyExporter {
                 metadata.gpsMapDatum = "WGS-84"
                 metadata.preserveGPSOnSave = false
                 try await Exiftool.helper.update(image: copy, from: metadata, timeZone: timeZone,
-                                                writeDate: image.metadata.dateTimeCreated != image.original?.dateTimeCreated)
+                                                writeDate: image.original.map { $0.dateTimeCreated != metadata.dateTimeCreated } ?? false)
                 let saved = Imagetool.metadata(from: copy)
                 guard let expected = metadata.location, let actual = saved.location,
                       abs(expected.latitude - actual.latitude) <= 0.000001,

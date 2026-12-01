@@ -68,6 +68,7 @@ import UDF
         let restore = settings()
         defer { restore() }
         UserDefaults.standard.set(true, forKey: Exiftool.updateGPSTimestampsKey)
+        UserDefaults.standard.set(true, forKey: Exiftool.updateFileModificationTimesKey)
         let (folder, url, store) = try fixture(dateArguments: [
             "-EXIF:DateTimeOriginal=2026:12:01 00:30:00", "-EXIF:OffsetTimeOriginal=+08:00",
             "-EXIF:SubSecTimeOriginal=125", "-EXIF:CreateDate=2026:12:01 10:20:00"])
@@ -78,6 +79,9 @@ import UDF
         let values = try Exiftool.helper.run(["-s3", "-EXIF:CreateDate", "-GPSDateTime", url.path])
         #expect(String(decoding: values, as: UTF8.self).split(separator: "\n") == [
             "2026:12:01 10:20:00", "2026:11:30 16:30:00.125Z"])
+        let modification = try #require(url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+        let expected = try Date.ISO8601FormatStyle().parse("2026-11-30T16:30:00Z")
+        #expect(abs(modification.timeIntervalSince(expected)) < 1)
     }
 
     @Test func regionReadsRecognizeCopyInstancesWithoutMixingNamespacesAndRejectAmbiguity() throws {

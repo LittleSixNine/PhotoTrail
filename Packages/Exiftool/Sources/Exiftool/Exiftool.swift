@@ -509,7 +509,7 @@ extension Exiftool {
             write: { args in
                 let mapArgs = mapMetadata.map {
                     metadataArguments(image: image, from: $0, timeZone: timeZone,
-                                      writeDate: false, numericGPS: true).dropLast()
+                                      writeDate: false, numericGPS: true)
                 } ?? []
                 try run(Array(mapArgs) + args)
             },
@@ -811,7 +811,13 @@ extension Exiftool {
                        from metadata: Metadata,
                        timeZone: TimeZone?, writeDate: Bool = true) async throws {
         guard !QuickTimeVideoInfo.acceptsExtension(image) else { throw ExiftoolError.invalidTagValue(tag: "Photo GPS") }
-        _ = try await runAsync(metadataArguments(image: image, from: metadata, timeZone: timeZone, writeDate: writeDate))
+        var args = metadataArguments(image: image, from: metadata, timeZone: timeZone, writeDate: writeDate)
+        if UserDefaults.standard.bool(forKey: Self.updateFileModificationTimesKey),
+           let timestamp = metadata.dateTimeCreated {
+            args.append("-filemodifydate=" + timestamp)
+        }
+        args.append(image.path)
+        _ = try await runAsync(args)
     }
 
     private func metadataArguments(image: URL, from metadata: Metadata,
@@ -882,19 +888,7 @@ extension Exiftool {
             let dtoArg = "-datetimeoriginal=" + dateTimeCreated
             let cdArg = "-createdate=" + dateTimeCreated
             args += [dtoArg, cdArg]
-            // and update the file modification date if requested
-            @AppStorage(Self.updateFileModificationTimesKey)
-            var updateFileModificationTimes = false
-            if updateFileModificationTimes {
-                let fmd = "-filemodifydate=" + dateTimeCreated
-                args += [fmd]
-                // note: do not use -filemodifydate<datetimecreated as
-                // that will use the current date which might be
-                // different than that updated above.
-            }
         }
-
-        // user option to update file modify time
 
         // user option to update GPS timestamp
         @AppStorage(Self.updateGPSTimestampsKey)
@@ -915,8 +909,6 @@ extension Exiftool {
                 args += [gpsDArg, gpsTArg]
             }
         }
-
-        args.append(image.path)
 
         return args
     }
