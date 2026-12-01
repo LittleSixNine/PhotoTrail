@@ -404,6 +404,12 @@ struct PhotoDetailPage: View {
     @AppStorage(SettingsView.extendedTimeKey) private var extendedTime = 120.0
     @State private var dragStart: Double?
     @State private var confirmClearLocations = false
+    @State private var batchImages: [ImageData] = []
+    @State private var batchZone = TimeZone.current
+    @State private var confirmCopy = false
+    @State private var copyCompleted = 0
+    @State private var stopCopy = false
+    @State private var creatingGPX = false
     @State private var gpxError: String?
     @State private var photoGPXPresented = false
     @State private var timePresented = false
@@ -543,9 +549,16 @@ struct PhotoDetailPage: View {
             }.padding(24).frame(width: 460)
                 .onDisappear { store.send(.textfieldFocusChanged(false), undoable: false) }
         }
-        .sheet(isPresented: $photoGPXPresented) {
-            PhotoGPXOptionsView(timeZone: store.timeZone) { minutes in
-                prepareGPX(minutes: minutes)
+        .overlay(alignment: .topTrailing) {
+            if creatingGPX {
+                ProgressView(L10n.text("从照片生成 GPX")).padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding()
+            }
+        }
+        .sheet(isPresented: $photoGPXPresented, onDismiss: { batchImages = [] }) {
+            PhotoGPXOptionsView(images: batchImages, timeZone: batchZone, selectSkipped: { id in
+                store.send(.selectionChanged([id]), undoable: false)
+            }) { scan, minutes in
+                prepareGPX(scan: scan, minutes: minutes)
             }
         }
         .confirmationDialog(L10n.text("清除拍摄地点？"), isPresented: $confirmClearLocations) {
@@ -559,24 +572,49 @@ struct PhotoDetailPage: View {
         .alert(L10n.text("生成照片 GPX 失败"), isPresented: Binding(get: { gpxError != nil }, set: {
             if !$0 { gpxError = nil }
         })) { Button(L10n.text("好")) { gpxError = nil } } message: { Text(gpxError ?? "") }
+        .confirmationDialog(L10n.text("导出定位副本"), isPresented: $confirmCopy) {
+            Button(L10n.text("选择输出目录")) { choosingCopyDestination = true }
+        } message: {
+            let count = batchImages.filter(PhotoCopyExporter.isCandidate).count
+            Text(L10n.text("可导出 %1$@ 项，跳过 %2$@ 项。", count, batchImages.count - count))
+        }
+        .sheet(isPresented: $copyExportInProgress) {
+            VStack(spacing: 14) {
+                Text(L10n.text("导出定位副本"))
+                ProgressView(value: Double(copyCompleted), total: Double(max(1, batchImages.count)))
+                Text("\(copyCompleted) / \(batchImages.count)").monospacedDigit()
+                Button(L10n.text("完成当前文件后停止")) { stopCopy = true }.disabled(stopCopy)
+            }.padding(24).frame(width: 340).interactiveDismissDisabled()
+        }
         .fileImporter(isPresented: $choosingCopyDestination,
                       allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
             guard case .success(let urls) = result, let destination = urls.first else {
-                if case .failure(let error) = result { OperationFailure.present(L10n.text("导出定位副本"), error: error) }; return
+                batchImages = []
+                if case .failure(let error) = result, (error as NSError).code != NSUserCancelledError {
+                    OperationFailure.present(L10n.text("导出定位副本"), error: error)
+                }
+                return
             }
-            let images = selectedImages
+            let images = batchImages
+            copyCompleted = 0
+            stopCopy = false
             copyExportInProgress = true
             Task {
                 let scoped = destination.startAccessingSecurityScopedResource()
                 defer { if scoped { destination.stopAccessingSecurityScopedResource() } }
                 do {
                     let report = try await PhotoCopyExporter.export(
-                        images: images, destination: destination, timeZone: store.timeZone)
+                        images: images, destination: destination, timeZone: batchZone) { @MainActor completed, _ in
+                            copyCompleted = completed
+                            return !stopCopy
+                        }
                     copyExportNotice = L10n.text("导出完成：成功 %1$@，跳过 %2$@，失败 %3$@。", report.written, report.skipped, report.failed)
+                    if report.remaining > 0 { copyExportNotice! += "\n" + L10n.text("未处理 %1$@ 项。", report.remaining) }
                     let failures = report.results.filter { $0.status == "failed" }.map { $0.source + ": " + $0.reason }
                     if !failures.isEmpty { copyExportNotice! += "\n\n" + failures.joined(separator: "\n") }
                 } catch { copyExportNotice = L10n.text("导出失败：%1$@", error.localizedDescription) }
                 copyExportInProgress = false
+                batchImages = []
             }
         }
         .alert(L10n.text("导出定位副本"), isPresented: Binding(get: { copyExportNotice != nil }, set: {
@@ -737,11 +775,16 @@ fileprivate extension PhotoDetailPage {
         Button(L10n.text("调整拍摄时间"), systemImage: "clock") { timePresented = true }
             .disabled(!editableSelection || selectedImages.contains(where: \.isLocalMovie))
         Button(L10n.text("从所选照片新建 GPX 轨迹"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") {
+            batchImages = selectedImages
+            batchZone = store.timeZone
             photoGPXPresented = true
-        }.disabled(!hasGPXPoints)
+        }.disabled(store.selection.isEmpty || creatingGPX || copyExportInProgress)
         Button(L10n.text("导出所选照片的定位副本"), systemImage: "square.and.arrow.up.on.square") {
-            choosingCopyDestination = true
-        }.disabled(!hasCopyCandidates || copyExportInProgress)
+            batchImages = selectedImages
+            batchZone = store.timeZone
+            if batchImages.allSatisfy(PhotoCopyExporter.isCandidate) { choosingCopyDestination = true }
+            else { confirmCopy = true }
+        }.disabled(!selectedImages.contains(where: PhotoCopyExporter.isCandidate) || copyExportInProgress)
         Divider()
         Button(L10n.text("清除拍摄地点？"), systemImage: "mappin.slash", role: .destructive) {
             confirmClearLocations = true
@@ -776,27 +819,18 @@ fileprivate extension PhotoDetailPage {
         LocationHelper.scheduleLinkedRegions(store, workspace: workspace, ids: selected)
     }
 
-    var hasGPXPoints: Bool {
-        selectedImages.contains { image in
-            image.metadata.location != nil && image.metadata.canDisplayAsWGS84
-                && image.metadata.parsedDate(timeZone: store.timeZone) != nil
-        }
-    }
-
-    func prepareGPX(minutes: Double) {
-        do {
-            let url = try PhotoGPXDocument(images: selectedImages, timeZone: store.timeZone, segmentGap: minutes * 60)
-                .saveGenerated(timeZone: store.timeZone)
-            importPhotoTrack(url, store: store, workspace: workspace)
-        } catch { gpxError = error.localizedDescription }
-    }
-
-    var hasCopyCandidates: Bool {
-        selectedImages.contains { image in
-            guard image.metadata.location != nil, image.metadata.canDisplayAsWGS84 else { return false }
-            if case .image = image.metadata.source { return true }
-            if case .xmp = image.metadata.source { return true }
-            return false
+    func prepareGPX(scan: PhotoGPXDocument.Scan, minutes: Double) {
+        let zone = batchZone
+        creatingGPX = true
+        Task {
+            defer { creatingGPX = false }
+            do {
+                let url = try await Task.detached(priority: .userInitiated) {
+                    try PhotoGPXDocument(scan: scan, timeZone: zone, segmentGap: minutes * 60)
+                        .saveGenerated(timeZone: zone)
+                }.value
+                importPhotoTrack(url, store: store, workspace: workspace)
+            } catch { gpxError = error.localizedDescription }
         }
     }
 
@@ -880,10 +914,13 @@ struct WorkspacePageSwitch: View {
     }
 }
 
-private struct PhotoGPXOptionsView: View {
+struct PhotoGPXOptionsView: View {
     @Environment(\.dismiss) private var dismiss
+    let images: [ImageData]
     let timeZone: TimeZone
-    let create: (Double) -> Void
+    let selectSkipped: (ImageData.ID) -> Void
+    let create: (PhotoGPXDocument.Scan, Double) -> Void
+    @State private var scan: PhotoGPXDocument.Scan?
     @State private var minutes = ""
 
     private var validMinutes: Double? {
@@ -897,6 +934,28 @@ private struct PhotoGPXOptionsView: View {
             Text(L10n.text("从照片新建 GPX 轨迹")).font(.title2)
             Text(L10n.text("当前批次相机时区：%1$@", timeZone.identifier))
                 .foregroundStyle(.secondary)
+            if let scan {
+                Text(L10n.text("可生成 %1$@ 个轨迹点，跳过 %2$@ 项。", scan.count, scan.skipped.count))
+                if !scan.skipped.isEmpty {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 6) {
+                            ForEach(scan.skipped) { item in
+                                Button {
+                                    selectSkipped(item.id)
+                                    dismiss()
+                                } label: {
+                                    HStack {
+                                        Text(item.name)
+                                        Spacer()
+                                        Text(L10n.text(item.reason)).foregroundStyle(.secondary)
+                                    }.contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                                .accessibilityLabel(Text(verbatim: item.name + ", " + L10n.text(item.reason)))
+                            }
+                        }
+                    }.frame(height: 140)
+                }
+            } else { ProgressView() }
             Picker(L10n.text("断段间隔"), selection: $minutes) {
                 ForEach(["5", "15", "30", "60"], id: \.self) { value in
                     Text(L10n.text("%1$@ 分钟", value)).tag(value)
@@ -911,11 +970,19 @@ private struct PhotoGPXOptionsView: View {
                 Spacer()
                 Button(L10n.text("取消")) { dismiss() }
                 Button(L10n.text("创建轨迹")) {
-                    if let value = validMinutes { create(value); dismiss() }
-                }.disabled(validMinutes == nil)
+                    if let value = validMinutes, let scan { create(scan, value); dismiss() }
+                }.disabled(validMinutes == nil || (scan?.count ?? 0) == 0)
             }
         }
-        .padding(24).frame(width: 380)
+        .padding(24).frame(width: 420)
+        .task {
+            let snapshot = images
+            let zone = timeZone
+            let result = await Task.detached(priority: .userInitiated) {
+                PhotoGPXDocument.Scan(images: snapshot, timeZone: zone)
+            }.value
+            if !Task.isCancelled { scan = result }
+        }
         .onAppear {
             let value = SettingsPreferences.photoGPXGap / 60
             minutes = value.rounded() == value ? String(Int(value)) : String(value)

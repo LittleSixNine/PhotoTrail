@@ -35,7 +35,7 @@ Las Live Photos locales se muestran como un elemento cuando ambos archivos está
 - **Ubicar desde un recorrido:** pulsa + para importar GPX, KML o KMZ con marcas de tiempo. En la barra lateral, sigue el paso 1 para seleccionar las fotos tomadas durante el intervalo registrado y el paso 2 para completar las ubicaciones que faltan. Los resultados quedan pendientes hasta que guardes las fotos.
 - **Ajustar en el mapa:** usa Apple Maps o AMap para buscar, guardar favoritos, mover marcadores o asignar un lugar a varias fotos.
   La búsqueda de AMap usa el área visible de forma predeterminada y permite cambiar a una ciudad o a todo el país, y ofrece navegación por ciudades y búsqueda de direcciones. Tras mover el mapa, pulsa «Buscar en esta área» para actualizar; las fotos solo cambian al aplicar un resultado.
-- **Crear recorridos desde fotos:** genera GPX con fotos geolocalizadas o exporta copias con ubicación y un informe de verificación.
+- **Crear recorridos desde fotos:** genera GPX con fotos geolocalizadas o exporta copias con ubicación y un informe de verificación. Antes de crear la ruta, revisa los motivos de omisión y selecciona una foto para verla. La exportación de copias muestra el progreso y puede detenerse al terminar el archivo actual.
 
 La estrella guarda la ubicación actual como favorita; el botón ancho bajo la lista despliega los demás favoritos. La casilla de cada recorrido controla por separado si se muestra en el mapa.
 

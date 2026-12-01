@@ -35,7 +35,7 @@ As Live Photos locais aparecem como um item quando os dois arquivos estão na me
 - **Localizar pelo trajeto:** clique em + para importar GPX, KML ou KMZ com horários. Na barra lateral, siga a etapa 1 para selecionar fotos feitas no período registrado e a etapa 2 para preencher as localizações ausentes. Os resultados ficam pendentes até você salvar as fotos.
 - **Ajustar no mapa:** use Apple Maps ou AMap para buscar, salvar favoritos, mover marcadores ou definir um local para várias fotos.
   A busca do AMap usa a área visível por padrão e permite mudar para uma cidade ou todo o país, com navegação por cidades e consulta de endereços. Após mover o mapa, use “Pesquisar nesta área” para atualizar; as fotos só mudam ao aplicar um resultado.
-- **Criar trajetos com fotos:** gere GPX a partir de fotos localizadas ou exporte cópias com localização e um relatório de verificação.
+- **Criar trajetos com fotos:** gere GPX a partir de fotos localizadas ou exporte cópias com localização e um relatório de verificação. Antes de criar o trajeto, veja por que as fotos foram ignoradas e selecione uma para inspecioná-la. A exportação de cópias mostra o progresso e pode parar após o arquivo atual.
 
 A estrela salva o local atual como favorito; o botão largo abaixo da lista expande os demais favoritos. A caixa de seleção de cada trajeto controla de forma independente sua exibição no mapa.
 

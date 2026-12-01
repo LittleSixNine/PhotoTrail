@@ -101,6 +101,19 @@ struct MetadataWorkflowTests {
         #expect(try MetadataCSV.parse("a,b\r\n\"a\r\nb\",\"x\"\"y\"\r\n") == [["a", "b"], ["a\r\nb", "x\"y"]])
     }
 
+    @Test func fileCSVHandlesChunkBoundariesAndRejectsLateDuplicates() throws {
+        let record = try MetadataCSVRecord(url: URL(fileURLWithPath: "/authorized/a.jpg"), relativePath: "a.jpg", values: [:])
+        let header = "PhotoTrail CSV 1,RelativePath,extra"
+        let row = record.id + ",a.jpg,\"" + String(repeating: "雪\"\"", count: 30_000) + "\r\nend\""
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let csv = "\u{feff}" + header + "\r\n" + row + "\r\n"
+        try Data(csv.utf8).write(to: file)
+        #expect(try MetadataCSV.load(contentsOf: file, authorized: [record]).operations.count == 1)
+        try Data((csv + row).utf8).write(to: file)
+        #expect(throws: MetadataCSVError.self) { try MetadataCSV.load(contentsOf: file, authorized: [record]) }
+    }
+
     @Test func numericFieldsValidateUnitsRangesAndEnums() throws {
         #expect(try MetadataTag.exposureTime.checkedText("1/125") == "0.008")
         #expect(try MetadataTag.iso.checkedText("100.0") == "100")

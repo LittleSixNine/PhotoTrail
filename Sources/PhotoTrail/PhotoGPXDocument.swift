@@ -1,5 +1,7 @@
 import Foundation
 import ImageData
+import Metadata
+import GpxTrackLog
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -15,16 +17,47 @@ struct PhotoGPXDocument: FileDocument {
     let endDate: Date?
 
     init(images: [ImageData], timeZone: TimeZone, segmentGap: TimeInterval = 300) {
-        let points = images.compactMap { image -> Point? in
-            guard let coordinate = image.metadata.location,
-                  image.metadata.canDisplayAsWGS84,
-                  let date = image.metadata.parsedDate(timeZone: timeZone) else { return nil }
-            return Point(date: date, latitude: coordinate.latitude, longitude: coordinate.longitude,
-                         elevation: image.metadata.elevation, name: image.name)
-        }.sorted { $0.date < $1.date }
+        self.init(scan: Scan(images: images, timeZone: timeZone), timeZone: timeZone, segmentGap: segmentGap)
+    }
 
+    struct Skipped: Identifiable, Sendable {
+        let id: ImageData.ID
+        let name: String
+        let reason: String
+    }
+
+    struct Scan: Sendable {
+        fileprivate var points = [Point]()
+        var skipped = [Skipped]()
+        var count: Int { points.count }
+
+        init(images: [ImageData], timeZone: TimeZone) {
+            let parser = Metadata.CaptureDateParser(timeZone: timeZone)
+            for image in images {
+                let metadata = image.metadata
+                let reason: String
+                if let coordinate = metadata.location {
+                    if !metadata.canDisplayAsWGS84 {
+                        reason = "坐标系未确认"
+                    } else if let stamp = metadata.dateTimeCreated, let time = parser.parse(stamp) {
+                        points.append(Point(date: time.date, base: time.base, fraction: time.fraction,
+                                            latitude: coordinate.latitude, longitude: coordinate.longitude,
+                                            elevation: metadata.elevation, name: image.name))
+                        continue
+                    } else {
+                        reason = "缺少有效拍摄时间"
+                    }
+                } else { reason = "缺少定位" }
+                skipped.append(Skipped(id: image.id, name: image.name, reason: reason))
+            }
+            points.sort { $0.date < $1.date }
+        }
+    }
+
+    init(scan: Scan, timeZone: TimeZone, segmentGap: TimeInterval) {
+        let points = scan.points
         exportedCount = points.count
-        skippedCount = images.count - points.count
+        skippedCount = scan.skipped.count
         let firstDate = points.first?.date
         let lastDate = points.last?.date
         startDate = firstDate
@@ -85,7 +118,18 @@ struct PhotoGPXDocument: FileDocument {
     }
 
     func saveGenerated(timeZone: TimeZone, createdAt: Date = .now) throws -> URL {
-        try Self.store(data, name: suggestedFilename(timeZone: timeZone, createdAt: createdAt), in: Self.generatedDirectory)
+        let url = try Self.store(data, name: suggestedFilename(timeZone: timeZone, createdAt: createdAt), in: Self.generatedDirectory)
+        do {
+            let log = try GpxTrackLog(contentsOf: url)
+            let count = log.tracks.reduce(0) { total, track in
+                total + track.segments.reduce(0) { $0 + $1.points.count(where: \.hasRecordedTime) }
+            }
+            guard count == exportedCount else { throw CocoaError(.fileReadCorruptFile) }
+            return url
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw error
+        }
     }
 
     nonisolated static func store(_ data: Data, name: String, in directory: URL, reuseIdentical: Bool = false, excluding occupied: Set<String> = []) throws -> URL {
@@ -112,8 +156,10 @@ struct PhotoGPXDocument: FileDocument {
         FileWrapper(regularFileWithContents: data)
     }
 
-    private struct Point {
+    fileprivate struct Point: Sendable {
         let date: Date
+        let base: Date
+        let fraction: String
         let latitude: Double
         let longitude: Double
         let elevation: Double?
@@ -136,7 +182,8 @@ struct PhotoGPXDocument: FileDocument {
             if let elevation = point.elevation {
                 body += "        <ele>\(elevation)</ele>\n"
             }
-            body += "        <time>\(formatter.string(from: point.date))</time>\n"
+            let timestamp = formatter.string(from: point.base).dropLast() + point.fraction + "Z"
+            body += "        <time>\(timestamp)</time>\n"
             body += "        <name>\(escape(point.name))</name>\n"
             body += "      </trkpt>\n"
             previous = point.date
@@ -154,7 +201,13 @@ struct PhotoGPXDocument: FileDocument {
     }
 
     private static func escape(_ value: String) -> String {
-        value.replacingOccurrences(of: "&", with: "&amp;")
+        let clean = value.unicodeScalars.filter {
+            switch $0.value {
+            case 9, 10, 13, 0x20...0xD7FF, 0xE000...0xFFFD, 0x10000...0x10FFFF: true
+            default: false
+            }
+        }
+        return String(clean).replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
             .replacingOccurrences(of: "\"", with: "&quot;")

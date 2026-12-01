@@ -18,6 +18,7 @@ enum PhotoCopyExporter {
         let written: Int
         let skipped: Int
         let failed: Int
+        let remaining: Int
         let results: [Item]
     }
 
@@ -33,8 +34,9 @@ enum PhotoCopyExporter {
         }
     }
 
-    static func export(images: [ImageData], destination: URL,
-                       timeZone: TimeZone) async throws -> Report {
+    @concurrent static func export(images: [ImageData], destination: URL,
+                       timeZone: TimeZone,
+                       shouldContinue: @Sendable (Int, Int) async -> Bool = { _, _ in true }) async throws -> Report {
         let fileManager = FileManager.default
         let sources = images.compactMap { sourceURL(for: $0) }
         guard !sources.isEmpty else { throw ExportError.noLocalFiles }
@@ -51,13 +53,14 @@ enum PhotoCopyExporter {
         var failed = 0
 
         for image in images {
+            guard await shouldContinue(results.count, images.count) else { break }
             guard let source = sourceURL(for: image) else {
                 skipped += 1
                 results.append(Item(source: image.name, status: "skipped",
                                     reason: L10n.text("仅支持本地照片文件。")))
                 continue
             }
-            guard image.metadata.location != nil, image.metadata.canDisplayAsWGS84 else {
+            guard isCandidate(image) else {
                 skipped += 1
                 results.append(Item(source: source.path, status: "skipped",
                                     reason: L10n.text("照片缺少已确认的 WGS-84 定位。")))
@@ -83,24 +86,30 @@ enum PhotoCopyExporter {
                 guard !fileManager.fileExists(atPath: target.path) else {
                     throw CocoaError(.fileWriteFileExists)
                 }
-                try fileManager.copyItem(at: source, to: target)
+                let staging = try fileManager.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                                  appropriateFor: target, create: true)
+                defer { try? fileManager.removeItem(at: staging) }
+                let copy = staging.appendingPathComponent(target.lastPathComponent)
+                try fileManager.copyItem(at: source, to: copy)
                 var metadata = image.metadata
                 metadata.gpsMapDatum = "WGS-84"
                 metadata.preserveGPSOnSave = false
-                try await Exiftool.helper.update(image: target, from: metadata, timeZone: timeZone)
-                let saved = Imagetool.metadata(from: target)
+                try await Exiftool.helper.update(image: copy, from: metadata, timeZone: timeZone)
+                let saved = Imagetool.metadata(from: copy)
                 guard let expected = metadata.location, let actual = saved.location,
                       abs(expected.latitude - actual.latitude) <= 0.000001,
                       abs(expected.longitude - actual.longitude) <= 0.000001,
                       try digest(source) == originalHash else {
                     throw CocoaError(.fileWriteUnknown)
                 }
+                guard renamex_np(copy.path, target.path, UInt32(RENAME_EXCL)) == 0 else {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
                 item.status = "written"
                 item.reason = L10n.text("已写入副本并回读验证；源文件哈希未改变。")
                 written += 1
             } catch {
                 item.reason = OperationFailure.message(item.reason, error: error)
-                try? fileManager.removeItem(at: target)
                 item.output = nil
                 failed += 1
             }
@@ -108,13 +117,17 @@ enum PhotoCopyExporter {
         }
 
         let report = Report(createdAt: .now, outputDirectory: output.path,
-                            written: written, skipped: skipped, failed: failed, results: results)
+                            written: written, skipped: skipped, failed: failed, remaining: images.count - results.count, results: results)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let reportURL = output.appendingPathComponent("geotag-report.json")
         try encoder.encode(report).write(to: reportURL, options: .withoutOverwriting)
         return report
+    }
+
+    static func isCandidate(_ image: ImageData) -> Bool {
+        sourceURL(for: image) != nil && image.metadata.location != nil && image.metadata.canDisplayAsWGS84
     }
 
     private static func sourceURL(for image: ImageData) -> URL? {

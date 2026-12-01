@@ -35,7 +35,7 @@ Local Live Photos appear as one item when both files are in the same folder and 
 - **Locate photos from a track:** click + to import timestamped GPX, KML or KMZ. In the sidebar, follow step 1 to select photos within the track's recorded times, then step 2 to fill missing locations. Results are staged until you save the photos.
 - **Adjust on a map:** use Apple Maps or AMap, search and favorite places, drag markers or set one location for several photos.
   AMap search defaults to the visible map area, with selected-city and nationwide options, city navigation, and address lookup. After moving the map, choose “Search this area” to refresh; results update photos only when explicitly applied.
-- **Turn photos into a track:** generate GPX from geotagged photos, or export geotagged photo copies with a verification report.
+- **Turn photos into a track:** generate GPX from geotagged photos, or export geotagged photo copies with a verification report. Before creating a track, review skipped photos and select one to inspect. Copy export shows progress and can stop after the current file.
 
 The star saves the current location as a favorite; the wide button below the favorites expands the remaining places. Each track's checkbox independently controls its visibility on the map.
 

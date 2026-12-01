@@ -334,7 +334,7 @@ private extension MetadataWorkflowView {
         perform {
             guard let url = openFile(type: .commaSeparatedText) else { return }
             let records = try records()
-            let imported = try MetadataCSV.load(String(contentsOf: url, encoding: .utf8), authorized: records)
+            let imported = try MetadataCSV.load(contentsOf: url, authorized: records)
             var items: [MetadataCreatorEditPlan.Item] = [], steps: [MetadataCreatorEditPlan.Item] = []
             var warnings = imported.warnings
             var skipDetails: [MetadataWorkflowPreview.SkippedItem] = []
@@ -384,7 +384,9 @@ private extension MetadataWorkflowView {
         do { notice = ""; try operation() }
         catch {
             importedPlan = nil
-            if case Exiftool.ExiftoolError.unsupportedIPTCEncoding = error {
+            if let csvError = error as? MetadataCSVError {
+                notice = L10n.text("操作失败：%1$@", csvError.localizedDescription)
+            } else if case Exiftool.ExiftoolError.unsupportedIPTCEncoding = error {
                 notice = L10n.text("现有 IPTC 未明确声明 UTF-8，已阻止写入以保留原编码。")
             } else { notice = L10n.text("操作失败：%1$@", String(describing: error)) }
             OperationFailure.present(notice)

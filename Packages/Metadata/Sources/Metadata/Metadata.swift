@@ -172,17 +172,43 @@ extension Metadata {
     // dateTimeCreated as a date relative to the given timeZone.
     // timeZone defaults to the current time zone.
     public func parsedDate(timeZone: TimeZone? = nil) -> Date? {
-        if let dateTimeCreated {
-            let dateFormatter = DateFormatter()
-            dateFormatter.locale = Locale(identifier: "en_US_POSIX")
-            let fraction = dateTimeCreated.split(separator: ".").dropFirst().first?.prefix(while: { $0.isNumber }).count ?? 0
-            let offset = dateTimeCreated.hasSuffix("Z") || dateTimeCreated.dropFirst(19).contains("+") || dateTimeCreated.dropFirst(19).contains("-")
-            dateFormatter.dateFormat = Self.dateFormat + (fraction > 0 ? "." + String(repeating: "S", count: fraction) : "") + (offset ? "XXXXX" : "")
-            dateFormatter.timeZone = timeZone
-            dateFormatter.isLenient = false
-            return dateFormatter.date(from: dateTimeCreated)
+        guard let dateTimeCreated else { return nil }
+        return CaptureDateParser(timeZone: timeZone).parse(dateTimeCreated)?.date
+    }
+
+    /// One parser per batch. Keep the original fractional digits for lossless GPX output.
+    public final class CaptureDateParser {
+        private let timeZone: TimeZone?
+        private lazy var plain = formatter(Metadata.dateFormat)
+        private lazy var zoned = formatter(Metadata.dateFormat + "XXXXX")
+
+        public init(timeZone: TimeZone?) {
+            self.timeZone = timeZone
         }
-        return nil
+
+        private func formatter(_ format: String) -> DateFormatter {
+            let result = DateFormatter()
+            result.locale = Locale(identifier: "en_US_POSIX")
+            result.timeZone = timeZone
+            result.dateFormat = format
+            result.isLenient = false
+            return result
+        }
+
+        public func parse(_ stamp: String) -> (date: Date, base: Date, fraction: String)? {
+            var whole = stamp
+            var fraction = ""
+            if let dot = stamp.firstIndex(of: ".") {
+                let digits = stamp[stamp.index(after: dot)...].prefix { $0.isASCII && $0.isNumber }
+                guard !digits.isEmpty, stamp.distance(from: stamp.startIndex, to: dot) == 19 else { return nil }
+                fraction = "." + digits
+                whole.removeSubrange(dot..<digits.endIndex)
+            }
+            let tail = whole.dropFirst(19)
+            let offset = whole.hasSuffix("Z") || tail.contains("+") || tail.contains("-")
+            guard let base = (offset ? zoned : plain).date(from: whole) else { return nil }
+            return (base.addingTimeInterval(Double("0" + fraction) ?? 0), base, fraction)
+        }
     }
 
     // Legacy editing/display behavior keeps using now when no timestamp exists.

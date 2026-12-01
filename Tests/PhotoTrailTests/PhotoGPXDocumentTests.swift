@@ -1,9 +1,11 @@
 import Coords
 import Foundation
 @testable import PhotoTrail
+import GpxTrackLog
 import ImageData
 import Metadata
 import Testing
+import SwiftUI
 
 struct PhotoGPXDocumentTests {
     @Test func customGapSplitsOnlyBeyondThreshold() {
@@ -45,6 +47,101 @@ struct PhotoGPXDocumentTests {
 
         #expect(document.exportedCount == 0)
         #expect(document.skippedCount == 2)
+    }
+
+    @Test func fractionalPhotosRoundTripAndMatchWithXMLControlInName() throws {
+        let first = image(name: "bad\u{1}<&.jpg", timestamp: "2026:09:16 08:00:00.125123+08:00", latitude: 31, longitude: 121)
+        let last = image(name: "last", timestamp: "2026:09:16 00:00:00.875123Z", latitude: 32, longitude: 122)
+        let doc = PhotoGPXDocument(images: [last, first], timeZone: .gmt)
+        #expect(String(decoding: doc.data, as: UTF8.self).contains("bad&lt;&amp;.jpg"))
+        let url = try doc.saveGenerated(timeZone: .gmt)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let log = try GpxTrackLog(contentsOf: url)
+        let points = try #require(log.tracks.first?.segments.first?.points)
+        #expect(points.count == 2)
+        #expect(points[1].timeFromEpoch - points[0].timeFromEpoch == 0.75)
+        for (photo, expected) in [(first, 31.0), (last, 32.0)] {
+            let date = try #require(photo.metadata.parsedDate(timeZone: .gmt))
+            guard case .matched(let result) = log.match(imageTime: date.timeIntervalSince1970) else {
+                Issue.record("Expected exact photo match")
+                return
+            }
+            #expect(result.coordinate.latitude == expected)
+        }
+    }
+
+    @Test func batchSizesAndSkipReasons() async {
+        let sample = image(name: "sample", timestamp: "2026:09:16 08:00:00", latitude: 31, longitude: 121)
+        for count in [1000, 10000] {
+            let images = Array(repeating: sample, count: count)
+            let heartbeat = Task { @MainActor in
+                var ticks = 0
+                var longest = Duration.zero
+                var previous = ContinuousClock.now
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(10))
+                    let now = ContinuousClock.now
+                    longest = max(longest, previous.duration(to: now))
+                    previous = now
+                    ticks += 1
+                }
+                return (ticks, longest)
+            }
+            let elapsed = await ContinuousClock().measure {
+                let doc = await Task.detached { PhotoGPXDocument(images: images, timeZone: .gmt) }.value
+                #expect(doc.exportedCount == count)
+            }
+            heartbeat.cancel()
+            let (ticks, longest) = await heartbeat.value
+            print("GPX scan + serialization: \(count) photos in \(elapsed); main actor: \(ticks) ticks, max interval \(longest)")
+        }
+        let scan = PhotoGPXDocument.Scan(images: [ImageData(metadata: Metadata(source: .copy), name: "missing")], timeZone: .gmt)
+        #expect(scan.skipped.first?.reason == "缺少定位")
+    }
+
+    @MainActor @Test func previewListsSkippedPhotoAndSelectsIt() async throws {
+        let skipped = ImageData(metadata: Metadata(source: .copy), name: "missing.jpg")
+        var selected: ImageData.ID?
+        let view = PhotoGPXOptionsView(images: [skipped], timeZone: .gmt,
+                                       selectSkipped: { selected = $0 }, create: { _, _ in })
+        let host = NSHostingController(rootView: view)
+        let window = NSWindow(contentViewController: host)
+        window.isReleasedWhenClosed = false
+        // A non-key window runs the real SwiftUI task without taking keyboard focus.
+        window.setContentSize(NSSize(width: 440, height: 440))
+        window.orderFront(nil)
+        defer { window.close() }
+        func button(in node: NSObject, depth: Int) -> NSObject? {
+            func attribute(_ name: String) -> AnyObject? {
+                let sel = NSSelectorFromString(name)
+                guard node.responds(to: sel) else { return nil }
+                return node.perform(sel)?.takeUnretainedValue()
+            }
+            if let label = attribute("accessibilityLabel") as? String,
+               label.contains(skipped.name), label.contains(L10n.text("缺少定位")),
+               node.responds(to: NSSelectorFromString("accessibilityPerformPress")) { return node }
+            guard depth < 25, let children = attribute("accessibilityChildren") as? [NSObject] else { return nil }
+            for child in children {
+                if let found = button(in: child, depth: depth + 1) { return found }
+            }
+            return nil
+        }
+        let deadline = ContinuousClock.now + .seconds(8)
+        repeat {
+            if let row = button(in: window, depth: 0) {
+                // SwiftUI accessibility elements expose AppKit's selector without
+                // declaring formal conformance to NSAccessibilityProtocol.
+                let selector = NSSelectorFromString("accessibilityPerformPress")
+                typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+                let press = unsafeBitCast(row.method(for: selector), to: Press.self)
+                #expect(press(row, selector))
+                await Task.yield()
+                #expect(selected == skipped.id)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        } while ContinuousClock.now < deadline
+        Issue.record("Missing skipped photo in the accessible preview")
     }
 
     private func image(name: String, timestamp: String, latitude: Double, longitude: Double) -> ImageData {
