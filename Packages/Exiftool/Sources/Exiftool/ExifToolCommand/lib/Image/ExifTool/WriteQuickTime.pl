@@ -897,7 +897,7 @@ sub WriteQuickTime($$$)
     local $_;
     my ($et, $dirInfo, $tagTablePtr) = @_;
     $et or return 1;    # allow dummy access to autoload this package
-    my ($mdat, @mdat, @mdatEdit, $edit, $track, $outBuff, $co, $term, $delCount);
+    my ($mdat, @mdat, @padding, @mdatEdit, $edit, $track, $outBuff, $co, $term, $delCount);
     my (%langTags, $canCreate, $delGrp, %boxPos, %didDir, $writeLast, $err, $atomCount);
     my ($tag, $lastTag, $lastPos, $errStr, $trailer, $buf2, $keysGrp, $keysPath, $itemIndex);
     my $outfile = $$dirInfo{OutFile} || return 0;
@@ -1081,6 +1081,13 @@ sub WriteQuickTime($$$)
             }
             push @mdat, [ $raf->Tell(), $raf->Tell() + $size, $hdr ];
             $raf->Seek($size, 1) or $et->Error("Seek error in mdat atom"), return $rtnVal;
+            next;
+        } elsif (not $dataPt and $$dirInfo{StreamPadding} and $size > $maxReadLen and ($tag eq 'free' or $tag eq 'skip')) {
+            # PhotoTrail: stream opaque top-level padding just like media, but never
+            # treat it as a destination for media offsets or item edits.
+            my $start = $raf->Tell();
+            push @padding, [ $start, $start + $size, $hdr ];
+            $raf->Seek($size, 1) or $et->Error('Seek error in padding atom'), return $rtnVal;
             next;
         } elsif ($tag eq 'cmov') {
             $et->Error("Can't yet write compressed movie metadata");
@@ -2014,8 +2021,19 @@ ItemID2:    foreach $id (reverse sort { $a <=> $b } keys %$items) {
 
     # determine our new mdat positions
     # (0=old pos, 1=old end, 2=mdat header, 3=new pos, 4=new data ref if changed, 5=new item ID)
-    my $pos = length $$outfile;
+    my @streamBlocks;
     foreach $mdat (@mdat) {
+        # Insert padding between whole atoms, never between edited media chunks.
+        if (length $$mdat[2]) {
+            while (@padding and $padding[0][0] < $$mdat[0]) {
+                push @streamBlocks, shift @padding;
+            }
+        }
+        push @streamBlocks, $mdat;
+    }
+    push @streamBlocks, @padding;
+    my $pos = length $$outfile;
+    foreach $mdat (@streamBlocks) {
         $pos += length $$mdat[2];
         $$mdat[3] = $pos;
         $pos += $$mdat[4] ? length(${$$mdat[4]}) : $$mdat[1] - $$mdat[0];
@@ -2129,8 +2147,8 @@ ItemID2:    foreach $id (reverse sort { $a <=> $b } keys %$items) {
     # write the metadata
     Write($outfile, $outBuff) or $rtnVal = 0;
 
-    # write the media data
-    foreach $mdat (@mdat) {
+    # write streamed media and padding
+    foreach $mdat (@streamBlocks) {
         Write($outfile, $$mdat[2]) or $rtnVal = 0;  # write mdat header
         if ($$mdat[4]) {
             Write($outfile, ${$$mdat[4]}) or $rtnVal = 0;
@@ -2139,7 +2157,7 @@ ItemID2:    foreach $id (reverse sort { $a <=> $b } keys %$items) {
             if ($$mdat[1]) {
                 my $result = Image::ExifTool::CopyBlock($raf, $outfile, $$mdat[1] - $$mdat[0]);
                 defined $result or $rtnVal = 0, last;
-                $result or $et->Error("Truncated mdat atom"), last;
+                $result or $et->Error("Truncated streamed atom"), last;
             } else {
                 # mdat continues to end of file
                 while ($raf->Read($buf2, 65536)) {
@@ -2239,6 +2257,7 @@ sub WriteMOV($$)
     $$et{MediaType} = '';
     $$dirInfo{Parent} = '';
     $$dirInfo{DirName} = 'MOV';
+    $$dirInfo{StreamPadding} = $ftype eq 'MOV' || $ftype eq 'MP4';
     $$dirInfo{ChunkOffset} = [ ]; # (just to be safe)
     return WriteQuickTime($et, $dirInfo, $tagTablePtr) ? 1 : -1;
 }

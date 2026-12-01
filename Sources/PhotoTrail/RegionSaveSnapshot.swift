@@ -9,6 +9,7 @@ struct RegionSaveSnapshot: Sendable {
     let published: Metadata
     private let target: URL
     private let version: MetadataInspectionFileVersion
+    private let expectedRegions: [String: String]
 
     init(_ snapshot: Metadata, original: Metadata?) throws {
         let imageURL: URL
@@ -25,6 +26,7 @@ struct RegionSaveSnapshot: Sendable {
         guard case .file = version else { throw MetadataInspectionError.sourceChanged }
         var writing = snapshot
         var published = snapshot
+        var expectedRegions: [String: String] = [:]
         // Clearing a previously present location intentionally clears its associated regions.
         if snapshot.location != nil || original?.location == nil {
             let fields: [(WritableKeyPath<Metadata, String?>, String, String)] = [
@@ -37,15 +39,19 @@ struct RegionSaveSnapshot: Sendable {
             let values = try Exiftool.helper.inspectionTags(from: target)
             for (field, xmpTag, iptcTag) in fields {
                 let xmp = try Self.regionValue(xmpTag, in: values).flatMap { Self.nonblank($0) ? $0 : nil }
-                let iptc = try Self.regionValue(iptcTag, in: values).flatMap { Self.nonblank($0) ? $0 : nil }
+                let iptcValue = try Self.regionValue(iptcTag, in: values)
+                let iptc = iptcValue.flatMap { Self.nonblank($0) ? $0 : nil }
                 if let existing = iptc ?? xmp,
                    !Self.nonblank(original?[keyPath: field]) || !Self.nonblank(snapshot[keyPath: field]) {
                     published[keyPath: field] = existing
                 }
                 if let xmp { writing[keyPath: field] = xmp }
                 else { writing[keyPath: field] = published[keyPath: field] }
+                expectedRegions[xmpTag] = writing[keyPath: field] ?? ""
+                expectedRegions[iptcTag] = iptcValue ?? ""
             }
         }
+        self.expectedRegions = expectedRegions
         self.writing = writing
         self.published = published
         try validate()
@@ -54,6 +60,15 @@ struct RegionSaveSnapshot: Sendable {
     func validate() throws {
         guard MetadataInspectionFileVersion.read(target) == version else {
             throw MetadataInspectionError.sourceChanged
+        }
+    }
+
+    func verifyExportedRegions() throws {
+        let values = try Exiftool.helper.inspectionTags(from: target)
+        for (tag, expected) in expectedRegions {
+            guard try (Self.regionValue(tag, in: values) ?? "").utf8.elementsEqual(expected.utf8) else {
+                throw Exiftool.ExiftoolError.invalidTagValue(tag: tag)
+            }
         }
     }
 

@@ -42,6 +42,24 @@ struct SettingsTrackRenameTests {
         #expect(PhotoListProjection().selected(store.state).map(\.name) == ["B", "A", "C"])
     }
 
+    @Test @MainActor func subsecondSortKeepsPrecisionAndEqualInstantsAcrossOffsets() {
+        func image(_ name: String, _ stamp: String) -> ImageData {
+            var metadata = Metadata(source: .copy)
+            metadata.dateTimeCreated = stamp
+            return ImageData(metadata: metadata, name: name)
+        }
+        let later = image("later", "2025:01:01 18:30:00.123456789+08:00")
+        let earlier = image("earlier", "2025:01:01 10:30:00.123456788Z")
+        let equal = image("equal", "2025:01:01 10:30:00.1234567890Z")
+        var state = PhotoTrailState()
+        state.imageData = [later, earlier, equal]
+        state.sortOrder = [KeyPathComparator(\ImageData.metadata.timestamp)]
+        #expect(state.ordered(state.imageData).map(\.name) == ["earlier", "later", "equal"])
+        state.sortOrder = [KeyPathComparator(\ImageData.metadata.timestamp, order: .reverse)]
+        #expect(state.ordered(state.imageData).map(\.name) == ["later", "equal", "earlier"])
+        #expect(PhotoListProjection().filmstrip(state, filter: .all, mode: .capturedAt, ascending: true).first?.id == earlier.id)
+    }
+
     @Test @MainActor func changingSelectionDiscardsLateTrackMatch() async throws {
         var state = PhotoTrailState(forPreview: true)
         let photos = state.imageData.filter { $0.updatable && $0.pairedID == nil }
@@ -49,6 +67,11 @@ struct SettingsTrackRenameTests {
         let b = try #require(photos.dropFirst().first)
         state.selection = [a.id]
         let store = Store(initialState: state, reduce: PhotoTrailReducer())
+        let timeSelection = LocationHelper.selectPhotosInTrackTime(store)
+        store.send(.selectionChanged([b.id]), undoable: false)
+        #expect(await timeSelection.value == false)
+        #expect(store.selection == [b.id])
+        store.send(.selectionChanged([a.id]), undoable: false)
         let job = LocationHelper.locationFromTrack(store, extendedTime: 5)
         store.send(.selectionChanged([b.id]), undoable: false)
         await job.value

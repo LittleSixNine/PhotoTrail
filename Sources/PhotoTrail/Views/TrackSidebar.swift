@@ -1,6 +1,7 @@
 import Coords
 import GpxTrackLog
 import ImageData
+import Metadata
 import SwiftUI
 import UDF
 import UniformTypeIdentifiers
@@ -17,6 +18,7 @@ struct TrackSidebar: View {
     @State private var importing = false
     @State private var exportingAdjusted = false
     @State private var importNotice: String?
+    @State private var timeSelection: Task<Bool, Never>?
     @State private var matching = false
     @State private var adjustment: TrackRecord?
     @State private var historyToDelete: TrackRecord?
@@ -95,6 +97,7 @@ struct TrackSidebar: View {
             }
             if let error = library.storageError { Text(error).font(.caption).foregroundStyle(.orange) }
         }
+        .onDisappear { timeSelection?.cancel() }
         .onChange(of: library.activeIDs) { previous, current in
             if !Set(current).subtracting(previous).isEmpty { tracksExpanded = true }
         }
@@ -206,10 +209,13 @@ private extension TrackSidebar {
 
     private var matchingControls: some View {
         let selection = MapPhotoSelectionSummary(images: store.imageData, selectedIDs: store.selection)
-        let missingPhotos = store.imageData.filter {
-            store.selection.contains($0.id) && $0.updatable && $0.metadata.readable && $0.metadata.location == nil
+        let parser = Metadata.CaptureDateParser(timeZone: store.timeZone)
+        let missingPhotos = store.imageData.lazy.filter { image in
+            store.selection.contains(image.id) && image.updatable && image.metadata.readable && image.metadata.location == nil
         }
-        let hasMatchablePhotos = missingPhotos.contains { $0.metadata.parsedDate(timeZone: store.timeZone) != nil }
+        let hasMatchablePhotos = missingPhotos.contains { image in
+            image.metadata.dateTimeCreated.flatMap { parser.parse($0) } != nil
+        }
         let hasTimedTracks = store.gpxTracks.contains(where: \.hasRecordedTimes)
         let busy = store.saveInProgress || store.importProgress.isActive || matching || !library.readingSources.isEmpty
         let canSelect = hasTimedTracks && !busy
@@ -475,10 +481,14 @@ private extension TrackSidebar {
     }
 
     private func selectPhotosInTrackTime() {
-        let ids = LocationHelper.photoIDs(in: store.visibleImages, timeZone: store.timeZone,
-                                          tracks: store.gpxTracks)
-        store.send(.selectionChanged(ids), undoable: false)
-        importNotice = nil
+        matching = true
+        let task = LocationHelper.selectPhotosInTrackTime(store)
+        timeSelection = task
+        Task {
+            if await task.value { importNotice = nil }
+            matching = false
+            timeSelection = nil
+        }
     }
 
     private func applyTrackLocations(overwrite: Bool) {
@@ -494,20 +504,27 @@ private extension TrackSidebar {
                 importNotice = L10n.text("照片选择已变化，请重新操作。")
                 return
             }
-            let editableIDs = Set(store.imageData.lazy.filter { $0.updatable && $0.metadata.readable }.map(\.id))
+            let byID = Dictionary(uniqueKeysWithValues: store.imageData.map { ($0.id, $0) })
             let matched = store.trackMatches.filter {
-                $0.status == .matched && $0.coords != nil && editableIDs.contains($0.id)
+                entry in entry.status == .matched && entry.coords != nil && byID[entry.id].map(entry.canApply) == true
             }
             guard !matched.isEmpty else {
                 store.send(.locationFromTrack([]), undoable: false)
                 importNotice = L10n.text("没有可安全匹配的照片；照片定位未修改。")
                 return
             }
+            var targets = Set(matched.map(\.id))
+            for entry in matched {
+                if let id = byID[entry.id]?.pairedID, let partner = byID[id], entry.canApply(to: partner) {
+                    targets.insert(id)
+                }
+            }
+            let selectedFiles = selection.union(selection.compactMap { byID[$0]?.pairedID })
             store.send(.locationFromTrack(matched), undoable: false)
             store.send(.applyTrackMatches, description: overwrite ? L10n.text("按轨迹重设定位") : L10n.text("按轨迹补齐定位"))
-            LocationHelper.scheduleLinkedRegions(store, workspace: workspace, ids: Set(matched.map(\.id)))
+            LocationHelper.scheduleLinkedRegions(store, workspace: workspace, ids: targets, includePairs: false)
             importNotice = L10n.text("已修改 %1$@ 张照片，另有 %2$@ 张跳过；请写入所有元数据。",
-                                    matched.count, selection.count - matched.count)
+                                    targets.count, selectedFiles.subtracting(targets).count)
         }
     }
 }

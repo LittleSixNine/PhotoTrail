@@ -245,8 +245,11 @@ struct PhotoTrailReducer: Reducer, Sendable {
         case .applyTrackMatches:
             let indices = Dictionary(uniqueKeysWithValues: state.imageData.indices.map { (state.imageData[$0].id, $0) })
             for entry in state.trackMatches where state.selection.contains(entry.id) && entry.status == .matched {
-                guard let coords = entry.coords, let index = indices[entry.id] else { continue }
-                let pairedIndex = state.imageData[index].pairedID.flatMap { indices[$0] }
+                guard let coords = entry.coords, let index = indices[entry.id],
+                      entry.canApply(to: state.imageData[index]) else { continue }
+                let pairedIndex = state.imageData[index].pairedID.flatMap { indices[$0] }.flatMap {
+                    entry.canApply(to: state.imageData[$0]) ? $0 : nil
+                }
                 update(&newState, at: index, pairedIndex: pairedIndex, location: coords,
                        elevation: entry.elevation, confirmedWGS84: true)
             }

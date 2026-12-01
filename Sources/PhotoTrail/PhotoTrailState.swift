@@ -69,14 +69,15 @@ struct PhotoTrailState {
             return images.sorted(using: sortOrder)
         }
         let parser = Metadata.CaptureDateParser(timeZone: timeZone)
-        var dates = [ImageData.ID: Date]()
-        for image in images { dates[image.id] = image.metadata.dateTimeCreated.flatMap { parser.parse($0)?.date } }
+        var dates = [ImageData.ID: CaptureTimeSortKey]()
+        for image in images { dates[image.id] = CaptureTimeSortKey(image.metadata, parser) }
         return images.sorted { lhs, rhs in
             for comparator in sortOrder {
                 let result: ComparisonResult
                 if comparator.keyPath == \ImageData.metadata.timestamp {
                     switch (dates[lhs.id], dates[rhs.id]) {
-                    case let (a?, b?): result = a.compare(b)
+                    case let (a?, b?):
+                        result = a == b ? .orderedSame : (a < b ? .orderedAscending : .orderedDescending)
                     case (nil, _?): result = .orderedAscending
                     case (_?, nil): result = .orderedDescending
                     case (nil, nil): result = .orderedSame
@@ -184,5 +185,23 @@ extension PhotoTrailState {
         Task { @MainActor in
             state.mainWindow?.isDocumentEdited = state.unsavedChanges
         }
+    }
+}
+
+// Date alone rounds distinct subsecond timestamps to the same floating-point value.
+struct CaptureTimeSortKey: Comparable {
+    let wholeSecond: Date
+    let fraction: String
+
+    init?(_ metadata: Metadata, _ parser: Metadata.CaptureDateParser) {
+        guard let stamp = metadata.dateTimeCreated, let parsed = parser.parse(stamp) else { return nil }
+        wholeSecond = parsed.base
+        var digits = parsed.fraction.dropFirst()
+        while digits.last == "0" { digits = digits.dropLast() }
+        fraction = String(digits)
+    }
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        lhs.wholeSecond == rhs.wholeSecond ? lhs.fraction < rhs.fraction : lhs.wholeSecond < rhs.wholeSecond
     }
 }

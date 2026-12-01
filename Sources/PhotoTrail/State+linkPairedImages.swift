@@ -17,12 +17,14 @@ extension ImageData {
         }
     }
 
+    var isVisibleMember: Bool { pairedID == nil || (isLivePhotoPair ? !isLocalMovie : isJPEG) }
+
     var isPairedJPEG: Bool { isJPEG && pairedID != nil && !isLivePhotoPair }
 }
 
 extension PhotoTrailState {
     var visibleImages: [ImageData] {
-        imageData.filter { $0.pairedID == nil || ($0.isLivePhotoPair ? !$0.isLocalMovie : $0.isJPEG) }
+        imageData.filter(\.isVisibleMember)
     }
 
     func members(of selection: Set<ImageData.ID>) -> [ImageData] {

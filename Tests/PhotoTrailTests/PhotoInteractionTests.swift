@@ -20,9 +20,9 @@ import UDF
         let last = try #require(state.imageData.last)
         let store = Store(initialState: state, reduce: PhotoTrailReducer(), undoEnabled: true)
         var parses = 0
-        let projection = PhotoListProjection { metadata, zone in
+        let projection = PhotoListProjection { metadata, parser in
             parses += 1
-            return metadata.parsedDate(timeZone: zone)
+            return CaptureTimeSortKey(metadata, parser)
         }
         func filmstrip() -> [ImageData] {
             projection.filmstrip(store.state, filter: .all, mode: .capturedAt, ascending: true)

@@ -155,7 +155,7 @@ public enum MetadataCreatorPlanError: Error {
 final class MetadataEditValidation {
     var iptcVersions: [URL: MetadataInspectionFileVersion] = [:]
 
-    func checkIPTC(_ items: [MetadataCreatorEditPlan.Item]) throws {
+    func checkIPTC(_ items: some Collection<MetadataCreatorEditPlan.Item>) throws {
         let pending = items.filter { iptcVersions[$0.target] != $0.version && Exiftool.setsIPTC($0.changes) }
         guard !pending.isEmpty else { return }
         _ = try Exiftool.helper.filesNeedingIPTCUTF8Declaration(pending.map(\.target))
@@ -189,7 +189,7 @@ public struct MetadataCreatorEditPlan: Sendable {
         _ readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)],
         action: MetadataCreatorEditAction
     ) throws -> Self {
-        try prepare(readings, tag: .creator) { value in
+        let plan = try build(readings, tag: .creator) { value in
             let creator: MetadataCreatorValue
             switch value {
             case nil: creator = .absent
@@ -198,6 +198,8 @@ public struct MetadataCreatorEditPlan: Sendable {
             }
             return try action.change(from: creator)
         }
+        try MetadataEditValidation().checkIPTC(plan.items)
+        return plan
     }
 
     public static func prepare(
@@ -211,7 +213,15 @@ public struct MetadataCreatorEditPlan: Sendable {
         _ readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)],
         tag: MetadataTag, action: MetadataFieldEditAction, validation: MetadataEditValidation?
     ) throws -> Self {
-        return try prepare(readings, tag: tag, validation: validation) { value in
+        let plan = try proposedChanges(readings, tag: tag, action: action)
+        try (validation ?? MetadataEditValidation()).checkIPTC(plan.items)
+        return plan
+    }
+
+    // Workflow operations collect their per-file proposals before checking IPTC encoding in bulk.
+    static func proposedChanges(_ readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)],
+                                tag: MetadataTag, action: MetadataFieldEditAction) throws -> Self {
+        try build(readings, tag: tag) { value in
             switch (tag, value) {
             case (_, nil):
                 return try action.change(for: tag, from: value)
@@ -227,13 +237,13 @@ public struct MetadataCreatorEditPlan: Sendable {
 
     static func validate(_ readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)],
                          tag: MetadataTag, validation: MetadataEditValidation? = nil) throws {
-        _ = try prepare(readings, tag: tag, validation: validation) { _ in nil }
+        let plan = try build(readings, tag: tag) { _ in nil }
+        try (validation ?? MetadataEditValidation()).checkIPTC(plan.items)
     }
 
-    private static func prepare(
+    private static func build(
         _ readings: [(image: ImageData, snapshot: MetadataInspectionSnapshot)],
         tag: MetadataTag,
-        validation: MetadataEditValidation? = nil,
         change: (MetadataTagValue?) throws -> MetadataTagChange?
     ) throws -> Self {
         struct FileID: Hashable {
@@ -295,7 +305,6 @@ public struct MetadataCreatorEditPlan: Sendable {
                               version: reading.snapshot.version,
                               change: edit, changes: changes))
         }
-        try (validation ?? MetadataEditValidation()).checkIPTC(items)
         return Self(items: items)
     }
 }

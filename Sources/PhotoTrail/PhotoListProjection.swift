@@ -33,7 +33,7 @@ enum MediaListFilter: String { case all, photos, videos }
     private struct ParsedDate {
         let timestamp: String
         let timeZone: TimeZone
-        let value: Date?
+        let value: CaptureTimeSortKey?
     }
 
     private var revision: UUID?
@@ -48,9 +48,9 @@ enum MediaListFilter: String { case all, photos, videos }
     private var selectionSort: [KeyPathComparator<ImageData>] = []
     private var selectedImages: [ImageData] = []
     private var dates: [ImageData.ID: ParsedDate] = [:]
-    private let parseDate: (Metadata, TimeZone) -> Date?
+    private let parseDate: (Metadata, Metadata.CaptureDateParser) -> CaptureTimeSortKey?
 
-    init(parseDate: @escaping (Metadata, TimeZone) -> Date? = { $0.parsedDate(timeZone: $1) }) {
+    init(parseDate: @escaping (Metadata, Metadata.CaptureDateParser) -> CaptureTimeSortKey? = CaptureTimeSortKey.init) {
         self.parseDate = parseDate
     }
 
@@ -113,11 +113,12 @@ enum MediaListFilter: String { case all, photos, videos }
         sortKey = key
         let images = visible.filter { filter.includes($0) }
         if mode == .capturedAt {
+            let parser = Metadata.CaptureDateParser(timeZone: state.timeZone)
             for image in images {
                 if dates[image.id]?.timestamp != image.metadata.timestamp
                     || dates[image.id]?.timeZone != state.timeZone {
                     dates[image.id] = ParsedDate(timestamp: image.metadata.timestamp, timeZone: state.timeZone,
-                                               value: parseDate(image.metadata, state.timeZone))
+                                               value: parseDate(image.metadata, parser))
                 }
             }
         }

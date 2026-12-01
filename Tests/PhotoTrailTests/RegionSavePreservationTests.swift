@@ -50,6 +50,36 @@ import UDF
         return (folder, url, Store(initialState: state, reduce: PhotoTrailReducer(), undoEnabled: true))
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func exportedCopyRetainsIndependentRegionFields(conflict: Bool, sidecar: Bool) async throws {
+        let (folder, url, store) = try fixture(conflict: conflict)
+        let destination = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: destination)
+        }
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let before = try Data(contentsOf: url)
+        var image = store.imageData[0]
+        if sidecar {
+            let sandbox = try Sandbox(for: url)
+            defer { sandbox.removeSandboxFolder() }
+            try sandbox.makeSidecarFile()
+            image = ImageData(from: url)
+            #expect(image.metadata.source == .xmp(url))
+        }
+        image.metadata.location = .init(latitude: 31, longitude: 121)
+        image.metadata.gpsMapDatum = "WGS-84"
+        let report = try await PhotoCopyExporter.export(images: [image], destination: destination, timeZone: .gmt)
+        #expect(report.written == 1 && report.failed == 0)
+        let copy = URL(fileURLWithPath: try #require(report.results.first?.output))
+        let fields = try readRegions(copy)
+        for (tag, value) in zip(regionTags, regionValues) { #expect(fields[tag] == value) }
+        #expect(fields["IPTC:City"] == (conflict ? "IPTC City" : nil))
+        #expect(Imagetool.metadata(from: copy).location == Coords(latitude: 31, longitude: 121))
+        #expect(try Data(contentsOf: url) == before)
+    }
+
     private func settings() -> () -> Void {
         let keys = [SettingsPreferences.writeRegionKey, SettingsView.createSidecarFilesKey,
                     SettingsView.addTagsKey, PhotoTrailApp.doNotBackupKey,

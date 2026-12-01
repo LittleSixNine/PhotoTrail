@@ -309,6 +309,37 @@ extension VideoReadTests {
 }
 
 extension VideoReadTests {
+    @Test func savesMovieWithLargeOpaquePadding() async throws {
+        let file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+        try FileManager.default.copyItem(at: fixture("tagged", "mov"), to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let paddingSize: UInt32 = 100_000_016
+        let header = withUnsafeBytes(of: paddingSize.bigEndian) { Data($0) } + Data("free".utf8)
+        let marker = Data("padding-check".utf8)
+        let writer = try FileHandle(forWritingTo: file)
+        let start = try writer.seekToEnd()
+        try writer.write(contentsOf: header + marker)
+        try writer.seek(toOffset: start + UInt64(paddingSize) - UInt64(marker.count))
+        try writer.write(contentsOf: marker)
+        try writer.close()
+
+        let image = ImageData(from: file)
+        let snapshot = try MetadataInspectionSnapshot.read([.director], from: file)
+        let plan = try MetadataCreatorEditPlan.prepare([(image, snapshot)], tag: .director, action: .setText("Padding QA"))
+        let item = try #require(plan.items.first)
+        #expect(await item.save(backup: .disabled) == .saved)
+        let saved = ImageData(from: file)
+        #expect(saved.videoInfo?.editableValues[.director] == .text("Padding QA"))
+        #expect(saved.videoInfo?.duration == image.videoInfo?.duration)
+        let reader = try FileHandle(forReadingFrom: file)
+        defer { try? reader.close() }
+        let end = try reader.seekToEnd()
+        try reader.seek(toOffset: end - UInt64(paddingSize))
+        #expect(try reader.read(upToCount: header.count + marker.count) == header + marker)
+        try reader.seek(toOffset: end - UInt64(marker.count))
+        #expect(try reader.read(upToCount: marker.count) == marker)
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["PHOTOTRAIL_LARGE_MOVIE_FIXTURE"] != nil))
     func catalogSaveInLargeContainer() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["PHOTOTRAIL_LARGE_MOVIE_FIXTURE"])

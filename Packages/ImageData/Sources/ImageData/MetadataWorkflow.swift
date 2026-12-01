@@ -135,6 +135,7 @@ public struct MetadataWorkflowPreview: Sendable {
                                                 tag: operation.tag, validation: validation)
             try validateDateParameters(operation)
             let eligibleCount = working.filter { operation.applies(to: $0.image) }.count
+            let firstStep = steps.endIndex
             var sequenceIndex = 0
             let sequence: [String]?
             switch operation.action {
@@ -213,7 +214,7 @@ public struct MetadataWorkflowPreview: Sendable {
                     }
                 default: break
                 }
-                let item = try MetadataCreatorEditPlan.prepare([reading], tag: operation.tag, action: action, validation: validation).items[0]
+                let item = try MetadataCreatorEditPlan.proposedChanges([reading], tag: operation.tag, action: action).items[0]
                 if reading.image.isLocalMovie, operation.tag == .captureDate,
                    case .set(.text(let time)) = item.changes[.captureDate], try MetadataDate(time).offset.isEmpty {
                     skip(.missingVideoTimeZone)
@@ -231,6 +232,7 @@ public struct MetadataWorkflowPreview: Sendable {
                 else { changedIDs.insert(reading.image.id) }
                 steps.append(item)
             }
+            try validation.checkIPTC(steps[firstStep...])
             operationResults.append(OperationResult(tag: operation.tag, changed: changedIDs, unchanged: unchangedIDs, skipped: skippedIDs))
         }
         let items = zip(readings, working).compactMap { original, final -> MetadataCreatorEditPlan.Item? in

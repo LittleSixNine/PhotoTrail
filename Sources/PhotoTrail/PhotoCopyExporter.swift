@@ -2,6 +2,7 @@ import Exiftool
 import Foundation
 import ImageData
 import Imagetool
+import Metadata
 
 enum PhotoCopyExporter {
     struct Item: Codable, Sendable {
@@ -90,11 +91,13 @@ enum PhotoCopyExporter {
                 defer { try? fileManager.removeItem(at: staging) }
                 let copy = staging.appendingPathComponent(target.lastPathComponent)
                 try fileManager.copyItem(at: source, to: copy)
-                var metadata = image.metadata
+                var metadata = Metadata(converting: image.metadata, to: .image(copy))
                 metadata.gpsMapDatum = "WGS-84"
                 metadata.preserveGPSOnSave = false
-                try await Exiftool.helper.update(image: copy, from: metadata, timeZone: timeZone,
+                let regions = try RegionSaveSnapshot(metadata, original: image.original)
+                try await Exiftool.helper.update(image: copy, from: regions.writing, timeZone: timeZone,
                                                 writeDate: image.original.map { $0.dateTimeCreated != metadata.dateTimeCreated } ?? false)
+                try regions.verifyExportedRegions()
                 let saved = Imagetool.metadata(from: copy)
                 guard let expected = metadata.location, let actual = saved.location,
                       abs(expected.latitude - actual.latitude) <= 0.000001,

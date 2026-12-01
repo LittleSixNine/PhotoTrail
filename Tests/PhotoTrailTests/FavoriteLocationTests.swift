@@ -32,6 +32,32 @@ struct FavoriteLocationTests {
         #expect(LocationHelper.favoriteCoordinate(store[second.id].metadata) == nil)
     }
 
+    @Test(arguments: [false, true])
+    func trackFillProtectsLocatedRAWUnlessOverwriteWasSelected(overwrite: Bool) {
+        let photo = ImageData(metadata: Metadata(source: .xmp(URL(fileURLWithPath: "/tmp/pair.jpg"))), name: "pair.jpg")
+        var raw = ImageData(metadata: Metadata(source: .xmp(URL(fileURLWithPath: "/tmp/pair.dng"))), name: "pair.dng")
+        raw.metadata.location = Coords(latitude: 48, longitude: 2)
+        raw.metadata.elevation = 75
+        let old = raw.metadata
+        var state = PhotoTrailState()
+        state.imageData = [photo, raw]
+        state.linkPairedImages()
+        state.selection = [photo.id]
+        let coords = Coords(latitude: 31, longitude: 121)
+        state.trackMatches = [.init(id: photo.id, timestamp: 0, coords: coords, elevation: 12,
+                                    overwriteExisting: overwrite)]
+        let store = Store(initialState: state, reduce: PhotoTrailReducer(), undoEnabled: true)
+        store.send(.applyTrackMatches)
+        #expect(store[photo.id].metadata.location == coords)
+        if overwrite {
+            #expect(store[raw.id].metadata.location == coords && store[raw.id].metadata.elevation == 12)
+        } else {
+            #expect(store[raw.id].metadata == old)
+        }
+        store.undo()
+        #expect(store[photo.id].metadata.location == nil && store[raw.id].metadata == old)
+    }
+
     @Test(arguments: ["", " ", "GCJ-02", "unknown"])
     func unconfirmedFavoriteCoordinatesRemainRejected(datum: String) {
         var metadata = Metadata(source: .xmp(URL(fileURLWithPath: "/tmp/favorite-unknown.jpg")))

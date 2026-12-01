@@ -60,16 +60,18 @@ enum LocationHelper {
     @discardableResult
     static func scheduleLinkedRegions(
         _ store: Store<PhotoTrailState, PhotoTrailEvent>, workspace: LocationWorkspace,
-        ids: Set<ImageData.ID>,
+        ids: Set<ImageData.ID>, includePairs: Bool = true,
         lookupAddress: ((MapCoordinate, String) async throws -> Place)? = nil
     ) -> Task<Void, Never>? {
         guard workspace.fillRegionsOnLocationChange, !store.saveInProgress,
               !store.renameInProgress, !store.importProgress.isActive else { return nil }
         var targets = ids
-        for image in store.imageData where ids.contains(image.id) && image.updatable {
-            if let pairedID = image.pairedID, store[pairedID].updatable,
-               store[pairedID].metadata.location == image.metadata.location {
-                targets.insert(pairedID)
+        if includePairs {
+            for image in store.imageData where ids.contains(image.id) && image.updatable {
+                if let pairedID = image.pairedID, store[pairedID].updatable,
+                   store[pairedID].metadata.location == image.metadata.location {
+                    targets.insert(pairedID)
+                }
             }
         }
         let request = RegionRequest(store.state, ids: targets)
@@ -126,23 +128,62 @@ enum LocationHelper {
         if linkedRevision == nil, !failures.isEmpty { OperationFailure.present(workspace.status) }
     }
 
-    static func photoIDs(in images: [ImageData], timeZone: TimeZone,
-                         tracks: [GpxTrackLog]) -> Set<ImageData.ID> {
-        let ranges = tracks.flatMap(\.tracks).flatMap(\.segments).compactMap { segment -> ClosedRange<TimeInterval>? in
-            let times = segment.points.filter {
-                $0.hasRecordedTime && $0.timeFromEpoch.isFinite
-                    && $0.lat.isFinite && $0.lon.isFinite
-                    && abs($0.lat) <= 90 && abs($0.lon) <= 180
-            }
-                .map(\.timeFromEpoch)
-            guard let first = times.min(), let last = times.max() else { return nil }
-            return first...last
+    @discardableResult
+    static func selectPhotosInTrackTime(_ store: Store<PhotoTrailState, PhotoTrailEvent>) -> Task<Bool, Never> {
+        let requestID = UUID()
+        store.send(.trackMatchStarted(requestID), undoable: false)
+        let images = store.imageData, tracks = store.gpxTracks, zone = store.timeZone
+        return Task {
+            let ids = await selectIDs(in: images, timeZone: zone, tracks: tracks)
+            guard !Task.isCancelled, store.trackMatchRequestID == requestID,
+                  !store.saveInProgress, !store.importProgress.isActive else { return false }
+            store.send(.selectionChanged(ids), undoable: false)
+            return true
         }
-        return Set(images.compactMap { image in
-            guard image.updatable, let date = image.metadata.parsedDate(timeZone: timeZone),
-                  ranges.contains(where: { $0.contains(date.timeIntervalSince1970) }) else { return nil }
-            return image.id
-        })
+    }
+
+    @concurrent private static func selectIDs(in images: [ImageData], timeZone: TimeZone,
+                                              tracks: [GpxTrackLog]) async -> Set<ImageData.ID> {
+        photoIDs(in: images, timeZone: timeZone, tracks: tracks)
+    }
+
+    nonisolated static func photoIDs(in images: [ImageData], timeZone: TimeZone,
+                                     tracks: [GpxTrackLog]) -> Set<ImageData.ID> {
+        var ranges: [ClosedRange<TimeInterval>] = []
+        for track in tracks.flatMap(\.tracks) {
+            for segment in track.segments {
+                var first = TimeInterval.infinity, last = -TimeInterval.infinity
+                for point in segment.points {
+                    if Task.isCancelled { return [] }
+                    guard point.hasRecordedTime && point.timeFromEpoch.isFinite,
+                          abs(point.lat) <= 90, abs(point.lon) <= 180 else { continue }
+                    first = min(first, point.timeFromEpoch)
+                    last = max(last, point.timeFromEpoch)
+                }
+                if first <= last { ranges.append(first...last) }
+            }
+        }
+        var merged: [ClosedRange<TimeInterval>] = []
+        for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let previous = merged.last, previous.upperBound >= range.lowerBound {
+                merged[merged.count - 1] = previous.lowerBound...max(previous.upperBound, range.upperBound)
+            } else { merged.append(range) }
+        }
+        guard !merged.isEmpty else { return [] }
+        let parser = Metadata.CaptureDateParser(timeZone: timeZone)
+        var ids = Set<ImageData.ID>()
+        for image in images {
+            if Task.isCancelled { return [] }
+            guard image.isVisibleMember && image.updatable, let stamp = image.metadata.dateTimeCreated,
+                  let instant = parser.parse(stamp)?.date.timeIntervalSince1970 else { continue }
+            var low = 0, high = merged.count
+            while low < high {
+                let middle = low + (high - low) / 2
+                if merged[middle].upperBound < instant { low = middle + 1 } else { high = middle }
+            }
+            if low < merged.count && merged[low].contains(instant) { ids.insert(image.id) }
+        }
+        return ids
     }
 
     // struct to hold id and timestamp of an image to look location
@@ -174,6 +215,12 @@ enum LocationHelper {
         var method: GpxTrackLog.MatchMethod?
         var sourceURL: URL?
         var reason = ""
+        var overwriteExisting = false
+
+        func canApply(to image: ImageData) -> Bool {
+            image.updatable && image.metadata.readable && !image.livePairReadOnly && !image.livePhotoAmbiguous
+                && (overwriteExisting || image.metadata.location == nil)
+        }
     }
 
     @MainActor
@@ -205,7 +252,7 @@ enum LocationHelper {
         inputs.reserveCapacity(selection.count)
         for image in images where selection.contains(image.id) {
             if Task.isCancelled { return [] }
-            var input = LocationById(id: image.id, timestamp: 0, coords: nil, elevation: nil)
+            var input = LocationById(id: image.id, timestamp: 0, coords: nil, elevation: nil, overwriteExisting: overwriteExisting)
             if image.metadata.location != nil && !overwriteExisting {
                 input.status = .alreadyLocated
                 input.reason = L10n.text("照片已有定位，默认不覆盖。")
