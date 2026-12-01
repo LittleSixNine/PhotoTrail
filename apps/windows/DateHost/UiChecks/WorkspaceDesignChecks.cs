@@ -58,9 +58,20 @@ static partial class Program
         photos.SelectedIndex = 0;
         Check(Control<DataGrid>("RenamePreview").IsVisible, "rename preview visible");
         Control<RadioButton>("MapNavigation").IsChecked = true;
-        await Capture("map");
         var browser = Control<Microsoft.Web.WebView2.Wpf.WebView2>("MapView");
-        if (browser.CoreWebView2 is { } webView)
+        bool liveMap = Environment.GetEnvironmentVariable("PHOTOTRAIL_CHECK_OPEN_MAP") == "1";
+        for (int i = 0; i < (liveMap ? 350 : 60); i++)
+        {
+            if (browser.CoreWebView2 is { } view && view.Source.StartsWith("https://phototrail.local/", StringComparison.Ordinal))
+            {
+                if (await view.ExecuteScriptAsync("document.readyState") == "\"complete\"" &&
+                    (!liveMap || (bool)Field("mapReady")!)) break;
+            }
+            await Task.Delay(200);
+        }
+        if (liveMap) Check((bool)Field("mapReady")!, "public basemap reports ready");
+        await Capture("map");
+        if (browser.CoreWebView2 is { } webView && webView.Source.StartsWith("https://phototrail.local/", StringComparison.Ordinal))
         {
             using var preview = File.Create(Path.Combine(folder, "map-webview.png"));
             await webView.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,preview);

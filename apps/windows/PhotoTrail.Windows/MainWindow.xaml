@@ -59,7 +59,7 @@
    </Style>
   </ResourceDictionary>
  </Window.Resources>
- <Grid Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" UseLayoutRounding="True">
+ <Grid Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
   <Grid.RowDefinitions>
    <RowDefinition Height="Auto" />
    <RowDefinition Height="Auto" />
