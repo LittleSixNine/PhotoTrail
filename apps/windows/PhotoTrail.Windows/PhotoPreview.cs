@@ -36,9 +36,10 @@ public static class PhotoPreview
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
+    internal static bool SupportsWic(string type)=>type is "JPEG" or "PNG" or "TIFF" or "GIF" or "BMP" or "WEBP" or "HEIC" or "AVIF" or "JP2";
     public static BitmapSource Load(string path, string fileType, string expectedHash, int orientation = 1,int maximumDimension=MaximumDimension)
     {
-        if (fileType is not ("JPEG" or "PNG" or "TIFF")) throw new NotSupportedException("当前本机预览支持JPEG/PNG/TIFF；其他格式须有合法内嵌预览。");
+        if (!SupportsWic(fileType)) throw new NotSupportedException(L10n.Text("本机解码或合法内嵌预览不可用；元数据读取资格独立。"));
         if(maximumDimension is <1 or >1024)throw new ArgumentException("显示规格须为1至1024像素。");
         if (orientation is < 1 or > 8) throw new ArgumentException("图像方向无效。");
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -46,7 +47,14 @@ public static class PhotoPreview
         if (Convert.ToHexString(SHA256.HashData(file)) != expectedHash) throw new IOException("照片已在外部改变，请重新导入后预览。");
         file.Position = 0;
         var decoder = BitmapDecoder.Create(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.None);
-        if ((fileType == "JPEG" && decoder is not JpegBitmapDecoder) || (fileType == "PNG" && decoder is not PngBitmapDecoder) || (fileType == "TIFF" && decoder is not TiffBitmapDecoder))
+        bool matches=fileType switch
+        {
+            "JPEG"=>decoder is JpegBitmapDecoder, "PNG"=>decoder is PngBitmapDecoder,
+            "TIFF"=>decoder is TiffBitmapDecoder, "GIF"=>decoder is GifBitmapDecoder, "BMP"=>decoder is BmpBitmapDecoder,
+            _=>(decoder.CodecInfo.FileExtensions??"").Split(',',StringSplitOptions.TrimEntries)
+                .Any(ext=>string.Equals(ext,"."+fileType,StringComparison.OrdinalIgnoreCase) || fileType=="HEIC" && string.Equals(ext,".heif",StringComparison.OrdinalIgnoreCase))
+        };
+        if (!matches)
             throw new InvalidDataException("图像格式已改变，请重新导入。");
         var frame = decoder.Frames[0];
         if (frame.PixelWidth < 1 || frame.PixelHeight < 1 || (long)frame.PixelWidth * frame.PixelHeight > 100_000_000)
@@ -59,7 +67,11 @@ public static class PhotoPreview
             if (frame.PixelWidth >= frame.PixelHeight) image.DecodePixelWidth = maximumDimension;
             else image.DecodePixelHeight = maximumDimension;
         }
-        image.EndInit(); image.Freeze();
+        image.EndInit();
+        // WPF can return a 1x1 placeholder when WIC finds a container but cannot decode its pixels.
+        if(image.PixelWidth==1 && image.PixelHeight==1 && Math.Min(maximumDimension,Math.Max(frame.PixelWidth,frame.PixelHeight))>1)
+            throw new NotSupportedException(L10n.Text("本机解码或合法内嵌预览不可用；元数据读取资格独立。"));
+        image.Freeze();
         var matrix = orientation switch
         {
             2 => new Matrix(-1,0,0,1,0,0), 3 => new Matrix(-1,0,0,-1,0,0), 4 => new Matrix(1,0,0,-1,0,0),

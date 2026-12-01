@@ -21,6 +21,30 @@ static partial class Program
         var illustrations=R06Rows().Where(row=>new[]{"GIF","BMP","WEBP","AVIF","JP2"}.Contains(Doc(row).FileType)).ToArray();
         Check(illustrations.Select(row=>Doc(row).FileType).Distinct().Count()==5 && illustrations.All(row=>!Doc(row).CanStage),"five-static-formats-imported-with-readonly-metadata");
 
+        foreach(var row in illustrations.Where(r=>Doc(r).FileType is "GIF" or "BMP"))
+        {
+            var bitmap=await window.LoadThumbnailAsync(Doc(row),160,1,true,default);
+            Check(bitmap.PixelWidth>0 && bitmap.PixelHeight>0,"production-thumbnail-"+Doc(row).FileType);
+        }
+
+        var previewResults=new Dictionary<string,string>();
+        foreach(var row in R06Rows().Where(r=>Doc(r).FileType is "HEIC" or "RAF" or "WEBP" or "JP2" or "AVIF"))
+        {
+            var d=Doc(row);
+            try
+            {
+                var bitmap=await window.LoadThumbnailAsync(d,160,1,true,default);
+                if(Path.GetFileName(d.FilePath).Equals("IMG_5654.HEIC",StringComparison.OrdinalIgnoreCase))
+                    Check(Math.Max(bitmap.PixelWidth,bitmap.PixelHeight)>1,"camera-HEIC-never-reports-1px-placeholder-as-a-preview");
+                previewResults[d.FileType]=$"{bitmap.PixelWidth}x{bitmap.PixelHeight}";
+            }
+            catch(Exception error) when(error is NotSupportedException or FileFormatException)
+            {
+                previewResults[d.FileType]=error.GetType().Name;
+            }
+            Check(d.InspectionError.Length==0 && d.SourceHash==await PhotoDocument.HashAsync(d.FilePath),"preview-leaves-metadata-and-source-available-"+d.FileType);
+        }
+
         Control<CheckBox>("ImportPair").IsChecked=true;
         var pair=Path.Combine(folder,"pair");Directory.CreateDirectory(pair);
         string Copy(string source,string name){var dest=Path.Combine(pair,name);File.Copy(source,dest);return dest;}
@@ -68,7 +92,7 @@ static partial class Program
         }
         finally{Environment.SetEnvironmentVariable("PHOTOTRAIL_EXIFTOOL",prior);}
         doc.ClearDraft();
-        File.WriteAllText(Path.Combine(folder,"windows-photo-checks.json"),JsonSerializer.Serialize(new{buildSha=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(MainWindow).Assembly.Location))),evidence}));
+        File.WriteAllText(Path.Combine(folder,"windows-photo-checks.json"),JsonSerializer.Serialize(new{buildSha=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(MainWindow).Assembly.Location))),evidence,previewResults}));
     }
 
     static string PixelHash(string path)

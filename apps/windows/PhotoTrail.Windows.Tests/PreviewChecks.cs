@@ -33,6 +33,15 @@ static class PreviewChecks
             var image=PhotoPreview.Load(tiff,"TIFF",tiffHash,direction);var converted=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);var actual=new byte[32];converted.CopyPixels(actual,image.PixelWidth*4,0);
             Check(expected[direction-1].SelectMany(i=>pixels.AsSpan((i-1)*4,4).ToArray()).SequenceEqual(actual),"TIFF exact orientation pixels: "+direction);
         }
+        foreach(var type in new[]{"GIF","BMP"})
+        {
+            BitmapEncoder encoder=type=="GIF"?new GifBitmapEncoder():new BmpBitmapEncoder();
+            var path=Path.Combine(folder,"native."+type.ToLowerInvariant());
+            using(var output=File.Create(path)){encoder.Frames.Add(BitmapFrame.Create(frame));encoder.Save(output);}
+            var preview=PhotoPreview.Load(path,type,await PhotoDocument.HashAsync(path));
+            Check(preview.PixelWidth==4 && preview.PixelHeight==2,type+" uses the real native decoder");
+            Reject(()=>PhotoPreview.Load(png,type,hash),type+" refuses mismatched content");
+        }
         Reject(()=>PhotoPreview.Load(png,"TIFF",hash),"TIFF content mismatch refuses despite supplied type");
         using(var exclusive=new FileStream(png,FileMode.Open,FileAccess.ReadWrite,FileShare.None))Check(exclusive.Length>0,"preview releases source file for later rename/save");
         Check(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(png)))==hash,"all previews leave source bytes unchanged");
