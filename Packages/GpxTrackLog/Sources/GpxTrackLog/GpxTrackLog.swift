@@ -299,7 +299,12 @@ extension Gpx: XMLParserDelegate {
                 // Use the value-type parser for canonical UTC timestamps. Retain the original
                 // formatter for other producer formats and values rejected by the fast path.
                 let canonical = whole.utf8.count == 20 && whole.hasSuffix("Z")
-                let date = (canonical ? try? pointTimeFormat.parse(whole) : nil) ?? legacyTimeFormat.date(from: whole)
+                let date: Date?
+                if canonical, let parsed = try? pointTimeFormat.parse(whole), pointTimeFormat.format(parsed) == whole {
+                    date = parsed
+                } else {
+                    date = legacyTimeFormat.date(from: whole)
+                }
                 let convertedTime = date?.addingTimeInterval(fraction)
 
                 // find the latest point and update its timeFromEpoch

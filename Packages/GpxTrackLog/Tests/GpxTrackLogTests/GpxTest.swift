@@ -44,6 +44,21 @@ struct GpxTests {
         #expect(point.ele == 123 && point.hasRecordedTime && point.timeFromEpoch == 1_735_689_600.125)
     }
 
+    @Test func timestampFastPathPreservesOffsetAndInvalidTimeHandling() throws {
+        let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".gpx")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let xml = """
+        <gpx><trk><trkseg>
+        <trkpt lat="1" lon="2"><time>2025-01-01T08:00:00.125+08:00</time></trkpt>
+        <trkpt lat="1" lon="2"><time>2025-01-01T00:00:60Z</time></trkpt>
+        </trkseg></trk></gpx>
+        """
+        try Data(xml.utf8).write(to: url)
+        let points = try GpxTrackLog(contentsOf: url).tracks[0].segments[0].points
+        #expect(points[0].timeFromEpoch == 1_735_689_600.125 && points[0].hasRecordedTime)
+        #expect(!points[1].hasRecordedTime)
+    }
+
     @Test func gpxParse() async throws {
         let gpxUrl = try testFileURL(fileName: testTrackFile)
         let trackLog = try GpxTrackLog(contentsOf: gpxUrl)
