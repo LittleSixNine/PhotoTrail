@@ -65,6 +65,8 @@ Edita individualmente o por lotes JPEG, HEIC/HEIF, PNG, TIFF, WebP, AVIF, GIF, P
 
 Guarda primero los cambios de las fotos. Hay un modo compatible con ExFAT; los permisos de carpetas y el espacio adicional se explican en la [guía detallada](../BEHAVIOR.md).
 
+Si falla la lectura de metadatos en la vista previa, pulsa Actualizar para reintentar. Al renombrar archivos grandes se muestra la cantidad de datos verificados.
+
 ## Guardar los cambios
 
 **Primero revisa; escribe cuando esté listo.** Explorar, editar y aplicar preajustes no modifica los archivos de inmediato. Puedes deshacer antes de guardar.

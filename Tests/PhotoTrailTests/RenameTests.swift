@@ -358,6 +358,20 @@ private final class RenameReadCancellation: @unchecked Sendable {
 }
 
 extension RenameTests {
+    @Test func manualRefreshRetriesOnlyFailedMetadata() throws {
+        let url = try #require(Bundle.main.url(forResource: "L1000051", withExtension: "JPG"))
+        let version = try RenameFileIdentity.read(url)
+        var input = RenameInput(url: url, tags: ["test": "cached"])
+        input.tagsRead = true
+        for failed in [false, true] {
+            input.metadataFailure = failed
+            let result = try RenameWorkspace.readInput(url: url, version: version, cached: (version, input),
+                                                       needsTags: true, retryFailed: true)
+            #expect(!result.metadataFailure)
+            #expect((result.tags["test"] == "cached") == !failed)
+        }
+    }
+
     @Test func streamingDigestMatchesAndStopsBetweenBlocks() throws {
         let root = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -365,7 +379,10 @@ extension RenameTests {
         let bytes = Data(repeating: 0x5a, count: 3 * 1_048_576 + 17)
         try bytes.write(to: file)
         let expected = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        #expect(try RenameExecutor.digest(file) == expected)
+        var offsets: [Int64] = []
+        let digest = try RenameExecutor.digest(file, progress: { offsets.append($0) })
+        #expect(digest == expected)
+        #expect(offsets == [1_048_576, 2_097_152, 3_145_728, Int64(bytes.count)])
         let cancellation = RenameReadCancellation()
         #expect(throws: CancellationError.self) {
             try RenameExecutor.digest(file, cancelled: { cancellation.shouldCancel() })

@@ -65,6 +65,8 @@ Edit JPEG, HEIC/HEIF, PNG, TIFF, WebP, AVIF, GIF, PSD/PSB, JPEG 2000 (JP2), JPEG
 
 Save pending photo edits before renaming. ExFAT-compatible renaming is supported; folder access and space requirements are covered in the [detailed guide](../BEHAVIOR.md).
 
+If metadata reading fails in the preview, click Refresh to retry. During renaming, large files show the amount of data verified.
+
 ## Saving changes
 
 **Preview first. Write when ready.** Browsing, editing and applying presets do not immediately change files; undo is available before saving.

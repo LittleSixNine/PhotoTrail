@@ -124,6 +124,11 @@ struct RenameExecutionProgressView: View {
             ProgressView(value: workspace.progress.fraction).frame(width: 360)
             Text(L10n.text("当前阶段已处理 %1$@/%2$@ 个文件", workspace.progress.completed, workspace.progress.total))
                 .monospacedDigit()
+            if workspace.progress.fileSize > 0 {
+                Text(verbatim: ByteCountFormatter.string(fromByteCount: workspace.progress.bytesRead, countStyle: .file) + " / " +
+                     ByteCountFormatter.string(fromByteCount: workspace.progress.fileSize, countStyle: .file))
+                    .monospacedDigit()
+            }
             Text(L10n.text("包含关联文件；完成前请勿关闭程序。"))
                 .foregroundStyle(.secondary)
             Button(L10n.text("停止并恢复")) { workspace.cancel() }

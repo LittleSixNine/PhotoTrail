@@ -234,7 +234,8 @@ final class RenameWorkspace {
             do {
                 try await Task.sleep(for: .milliseconds(180))
                 let reader = Task.detached(priority: .userInitiated) {
-                    try Self.prepare(urls: urls, protectedVideoBases: protectedVideoBases, liveIdentifiers: liveIdentifiers, rules: frozenRules, settings: settings, cache: cached,
+                    try Self.prepare(urls: urls, protectedVideoBases: protectedVideoBases, liveIdentifiers: liveIdentifiers, rules: frozenRules,
+                                     settings: settings, cache: cached, retryFailed: reportErrors,
                                      counters: counterValues, directories: directories, filter: filter, manual: manual, progress: { completed, total, calculating in
                                          Task { @MainActor in
                                              guard token == self.revision, self.busy else { return }
@@ -595,7 +596,7 @@ extension RenameWorkspace {
 
     // swiftlint:disable:next function_parameter_count
     nonisolated private static func prepare(urls: [URL], protectedVideoBases: Set<String>, liveIdentifiers: [URL: String], rules: [RenameRule], settings: RenameSettings,
-                                           cache: [URL: (RenameFileIdentity, RenameInput)], counters: [Int: Int], directories: Set<URL>,
+                                           cache: [URL: (RenameFileIdentity, RenameInput)], retryFailed: Bool, counters: [Int: Int], directories: Set<URL>,
                                            filter: RenameFileFilter, manual: [String],
                                            progress: @escaping @Sendable (Int, Int, Bool) -> Void) throws -> Prepared {
         let urls = try RenameExecutor.pairedSources(urls, settings: settings, directories: directories)
@@ -618,7 +619,7 @@ extension RenameWorkspace {
         for (index, url) in urls.enumerated() {
             try Task.checkCancellation()
             let before = try RenameFileIdentity.read(url)
-            let input = try Self.readInput(url: url, version: before, cached: cache[url], needsTags: needsTags)
+            let input = try Self.readInput(url: url, version: before, cached: cache[url], needsTags: needsTags, retryFailed: retryFailed)
             guard try RenameFileIdentity.read(url) == before else { throw RenameError.stalePlan }
             var prepared = input
             if protectedBases.contains(RenameEngine.key(url.standardizedFileURL.deletingPathExtension().path)) {
@@ -691,10 +692,10 @@ extension RenameWorkspace {
         return protected
     }
 
-    nonisolated private static func readInput(url: URL, version: RenameFileIdentity,
-                                             cached: (RenameFileIdentity, RenameInput)?, needsTags: Bool) throws -> RenameInput {
+    nonisolated static func readInput(url: URL, version: RenameFileIdentity,
+                                             cached: (RenameFileIdentity, RenameInput)?, needsTags: Bool, retryFailed: Bool) throws -> RenameInput {
         let input: RenameInput
-        if let saved = cached, saved.0 == version, !needsTags || saved.1.tagsRead {
+        if let saved = cached, saved.0 == version, !(retryFailed && saved.1.metadataFailure), !needsTags || saved.1.tagsRead {
             input = saved.1
         } else {
             let values = try url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])

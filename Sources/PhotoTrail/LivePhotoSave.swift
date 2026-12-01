@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Exiftool
 import Foundation
@@ -86,12 +87,43 @@ enum LivePhotoSave {
         return try action()
     }
 
+    private static func directoryKey(_ directory: URL) -> String {
+        let path = directory.resolvingSymlinksInPath().standardizedFileURL.path
+        return SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func journal(at url: URL, for directory: URL, key: String) throws -> Journal? {
+        let name = url.deletingPathExtension().lastPathComponent
+        let parts = name.components(separatedBy: "_")
+        let scoped = parts.count == 2 && parts[0] == key
+        // Older journals have only the UUID. Their staging directory uses the same UUID.
+        // Check the staging path for aliases and for unreadable records from older versions.
+        let work = directory.appendingPathComponent(".PhotoTrail-Live-" + (parts.last ?? name))
+        if parts.count == 2 && !scoped {
+            // A relocated transaction still needs attention if its staging directory is here.
+            var info = stat()
+            if lstat(work.path, &info) == 0 { throw MetadataInspectionError.sourceChanged }
+            return nil
+        }
+        do {
+            let record = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: url))
+            return record.work.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+                == directory.resolvingSymlinksInPath().standardizedFileURL ? record : nil
+        } catch CocoaError.fileReadNoSuchFile { return nil }
+        catch {
+            if scoped { throw error }
+            var info = stat()
+            if lstat(work.path, &info) == 0 || errno != ENOENT { throw error }
+            return nil
+        }
+    }
+
     static func recover(in directory: URL) throws {
         guard FileManager.default.fileExists(atPath: storage.path) else { return }
         let records = try FileManager.default.contentsOfDirectory(at: storage, includingPropertiesForKeys: nil)
+        let key = directoryKey(directory)
         for url in records where url.pathExtension == "json" {
-            let journal = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: url))
-            if journal.work.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL {
+            if try journal(at: url, for: directory, key: key) != nil {
                 try locked(directory) { try recoverLocked(in: directory) }; return
             }
         }
@@ -100,10 +132,10 @@ enum LivePhotoSave {
     private static func recoverLocked(in directory: URL) throws {
         var blocked: Set<URL> = []
         var reason: String?
+        let key = directoryKey(directory)
         for url in try FileManager.default.contentsOfDirectory(at: storage, includingPropertiesForKeys: nil)
             where url.pathExtension == "json" {
-            let journal = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: url))
-            guard journal.work.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { continue }
+            guard let journal = try journal(at: url, for: directory, key: key) else { continue }
             do { try finish(journal, at: url) }
             catch {
                 blocked.formUnion((journal.members ?? journal.entries.map(\.original)).map(\.standardizedFileURL))
@@ -126,7 +158,7 @@ enum LivePhotoSave {
             try recoverLocked(in: folder)
             let token = UUID().uuidString
             let work = folder.appendingPathComponent(".PhotoTrail-Live-" + token, isDirectory: true)
-            let record = storage.appendingPathComponent(token + ".json")
+            let record = storage.appendingPathComponent(directoryKey(folder) + "_" + token + ".json")
             var journal = Journal(work: work, entries: [], members: members.compactMap { $0.image.metadataCreatorImageURL })
             try persist(journal, at: record)
             try fm.createDirectory(at: work, withIntermediateDirectories: false)

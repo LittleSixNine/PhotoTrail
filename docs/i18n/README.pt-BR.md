@@ -65,6 +65,8 @@ Edite individualmente ou em lote JPEG, HEIC/HEIF, PNG, TIFF, WebP, AVIF, GIF, PS
 
 Salve as alterações das fotos antes de renomear. Há um modo compatível com ExFAT; permissões de pasta e espaço adicional são explicados na [documentação detalhada](../BEHAVIOR.md).
 
+Se a leitura de metadados falhar na prévia, clique em Atualizar para tentar novamente. Ao renomear arquivos grandes, você pode acompanhar o volume de dados verificados.
+
 ## Salvar alterações
 
 **Confira primeiro. Grave quando estiver pronto.** Navegar, editar e aplicar presets não altera os arquivos imediatamente. É possível desfazer antes de salvar.

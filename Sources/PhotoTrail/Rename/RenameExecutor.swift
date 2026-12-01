@@ -68,6 +68,8 @@ struct RenameProgress: Sendable {
     let phase: Phase
     let completed: Int
     let total: Int
+    var bytesRead: Int64 = 0
+    var fileSize: Int64 = 0
     var fraction: Double {
         guard total > 0 else { return 0 }
         let step: Int
@@ -77,8 +79,9 @@ struct RenameProgress: Sendable {
         case .renaming: step = 2
         case .verifying: step = 3
         }
+        let partial = fileSize > 0 ? min(1, Double(bytesRead) / Double(fileSize)) : 0
         return phase == .restoring ? Double(completed) / Double(total)
-            : Double(step * total + completed) / Double(4 * total)
+            : (Double(step * total + completed) + partial) / Double(4 * total)
     }
 }
 
@@ -87,12 +90,12 @@ private struct RenameProgressReporter {
     private var last = -Double.infinity
     private var phase: RenameProgress.Phase?
     init(_ report: @escaping @Sendable (RenameProgress) -> Void) { self.report = report }
-    mutating func update(_ phase: RenameProgress.Phase, completed: Int, total: Int) {
+    mutating func update(_ phase: RenameProgress.Phase, completed: Int, total: Int, bytesRead: Int64 = 0, fileSize: Int64 = 0) {
         let now = ProcessInfo.processInfo.systemUptime
         guard self.phase != phase || completed == total || now - last >= 0.15 else { return }
         self.phase = phase
         last = now
-        report(.init(phase: phase, completed: completed, total: total))
+        report(.init(phase: phase, completed: completed, total: total, bytesRead: bytesRead, fileSize: fileSize))
     }
 }
 
@@ -102,10 +105,12 @@ enum RenameExecutor {
             .appendingPathComponent("PhotoTrail/Rename", isDirectory: true)
     }
 
-    static func digest(_ url: URL, cancelled: @Sendable () -> Bool = { false }) throws -> String {
+    static func digest(_ url: URL, cancelled: @Sendable () -> Bool = { false },
+                       progress: (Int64) -> Void = { _ in }) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hash = SHA256()
+        var bytesRead: Int64 = 0
         while true {
             guard !cancelled() else { throw CancellationError() }
             // FileHandle returns autoreleased NSData; a synchronous batch otherwise retains every block.
@@ -115,6 +120,8 @@ enum RenameExecutor {
                 return bytes.count
             }
             if count == 0 { break }
+            bytesRead += Int64(count)
+            progress(bytesRead)
         }
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
@@ -278,7 +285,9 @@ enum RenameExecutor {
                 throw RenameError.stalePlan
             }
             guard seen.insert("\(version.device):\(version.inode)").inserted else { throw RenameError.invalidSource }
-            let hash = try digest(row.source, cancelled: cancelled)
+            let hash = try digest(row.source, cancelled: cancelled) { bytes in
+                reporter.update(.checking, completed: entries.count, total: rows.count, bytesRead: bytes, fileSize: version.size)
+            }
             guard try RenameFileIdentity.read(row.source) == version else { throw RenameError.stalePlan }
             let temporary = row.source.deletingLastPathComponent().appendingPathComponent(".phototrail-rename-" + UUID().uuidString)
             let parent = row.source.deletingLastPathComponent()
@@ -301,7 +310,9 @@ enum RenameExecutor {
                 if cancelled() { throw CancellationError() }
                 guard try RenameFileIdentity.read(entry.original) == entry.identity else { throw RenameError.stalePlan }
                 try move(entry.original, to: entry.temporary)
-                guard entry.identity.sameFile(try RenameFileIdentity.read(entry.temporary)), try digest(entry.temporary, cancelled: cancelled) == entry.hash else {
+                guard entry.identity.sameFile(try RenameFileIdentity.read(entry.temporary)), try digest(entry.temporary, cancelled: cancelled, progress: { bytes in
+                        reporter.update(.staging, completed: index, total: entries.count, bytesRead: bytes, fileSize: entry.identity.size)
+                    }) == entry.hash else {
                     throw RenameError.stalePlan
                 }
                 reporter.update(.staging, completed: index + 1, total: entries.count)
@@ -314,7 +325,9 @@ enum RenameExecutor {
                 currentFile = entry.original
                 if cancelled() { throw CancellationError() }
                 guard entry.identity.sameFile(try RenameFileIdentity.read(entry.temporary)),
-                      try digest(entry.temporary, cancelled: cancelled) == entry.hash else { throw RenameError.stalePlan }
+                      try digest(entry.temporary, cancelled: cancelled, progress: { bytes in
+                        reporter.update(.renaming, completed: index, total: entries.count, bytesRead: bytes, fileSize: entry.identity.size)
+                    }) == entry.hash else { throw RenameError.stalePlan }
                 try move(entry.temporary, to: entry.target)
                 reporter.update(.renaming, completed: index + 1, total: entries.count)
             }
@@ -322,7 +335,9 @@ enum RenameExecutor {
             reporter.update(.verifying, completed: 0, total: entries.count)
             for (index, entry) in entries.enumerated() {
                 currentFile = entry.original
-                guard entry.identity.sameFile(try RenameFileIdentity.read(entry.target)), try digest(entry.target, cancelled: cancelled) == entry.hash else {
+                guard entry.identity.sameFile(try RenameFileIdentity.read(entry.target)), try digest(entry.target, cancelled: cancelled, progress: { bytes in
+                        reporter.update(.verifying, completed: index, total: entries.count, bytesRead: bytes, fileSize: entry.identity.size)
+                    }) == entry.hash else {
                     throw RenameError.stalePlan
                 }
                 reporter.update(.verifying, completed: index + 1, total: entries.count)

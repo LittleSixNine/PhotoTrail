@@ -1,4 +1,5 @@
 import Coords
+import CryptoKit
 @testable import Exiftool
 import Foundation
 import ImageIO
@@ -92,6 +93,30 @@ private final class VideoTestResources {}
         try FileManager.default.copyItem(at: files[1], to: duplicate)
         await OpenHelper.importFiles(store, urls: [duplicate], description: "Duplicate").value
         #expect(store.state.visibleImages.count == 3 && store.imageData.allSatisfy(\.livePhotoAmbiguous))
+    }
+
+    @Test(arguments: [false, true]) func damagedJournalOnlyBlocksItsOwnFolder(scoped: Bool) async throws {
+        let fm = FileManager.default
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let token = UUID().uuidString
+        let stage = root.appendingPathComponent(".PhotoTrail-Live-" + token, isDirectory: true)
+        try fm.createDirectory(at: stage, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let other = root.appendingPathComponent("other", isDirectory: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        let photo = other.appendingPathComponent("good.jpg")
+        try fm.copyItem(at: #require(Bundle.main.url(forResource: "L1000051", withExtension: "JPG")), to: photo)
+        let storage = RenameExecutor.storage.deletingLastPathComponent().appendingPathComponent("LivePhotoSaves")
+        try fm.createDirectory(at: storage, withIntermediateDirectories: true)
+        let key = SHA256.hash(data: Data(root.resolvingSymlinksInPath().standardizedFileURL.path.utf8)).map { String(format: "%02x", $0) }.joined()
+        let record = storage.appendingPathComponent((scoped ? key + "_" : "") + token + ".json")
+        try Data("{".utf8).write(to: record)
+        defer { try? fm.removeItem(at: record) }
+        #expect(throws: (any Error).self) { try LivePhotoSave.recover(in: root) }
+        let store = Store(initialState: PhotoTrailState(), reduce: PhotoTrailReducer(), undoEnabled: true)
+        await OpenHelper.importFiles(store, urls: [photo], description: "Import").value
+        #expect(store.imageData.count == 1)
+        #expect(fm.fileExists(atPath: record.path))
     }
 
     @Test func livePhotoRecoversAfterInterruptedExchange() throws {
