@@ -90,6 +90,7 @@ public sealed record RenameGroup(string Id,IReadOnlyList<RenameInput> Members)
 public sealed record RenameOrderSettings(string Sort="input",bool Descending=false,string? MetadataSortTag=null)
 {
     public bool Pair {get;init;}=true;
+    public bool SkipMissingFields {get;init;}=true;
     public string SourceExtensions {get;init;}="jpg,jpeg,heic,cr3,cr2,nef,arw,dng,raf";
     public string TargetExtensions {get;init;}="xmp,aae,thm";
     public const string DefaultDatePriority="Composite:SubSecDateTimeOriginal\nComposite:DateTimeOriginal\nExifIFD:DateTimeOriginal\nXMP-exif:DateTimeOriginal\nExifIFD:CreateDate\nQuickTime:CreationDate\nQuickTime:DateTimeOriginal\nQuickTime:ContentCreateDate\nQuickTime:CreateDate\nQuickTime:MediaCreateDate\nID3:Date\nXMP-xmp:CreateDate";

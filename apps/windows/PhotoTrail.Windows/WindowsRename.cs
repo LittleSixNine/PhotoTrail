@@ -41,7 +41,7 @@ public static class WindowsRename
     }
     public static void Move(FileStream file,string target)
     {
-        var name=Encoding.Unicode.GetBytes(Path.GetFullPath(target));
+        var name=Encoding.Unicode.GetBytes(SavePaths.NativePath(target));
         var lengthOffset=IntPtr.Size*2;var nameOffset=lengthOffset+4;
         var bytes=new byte[nameOffset+name.Length+2];
         BitConverter.GetBytes(name.Length).CopyTo(bytes,lengthOffset);name.CopyTo(bytes,nameOffset);

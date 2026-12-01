@@ -1,3 +1,7 @@
+## Versión de desarrollo para Windows · 2026-12-01
+
+Selecciona las fotos por el intervalo de la ruta y completa solo las ubicaciones que faltan. La vista previa indica cuántas fotos hay seleccionadas. La estrella guarda una ubicación WGS-84 confirmada. Al renombrar, se omiten por defecto las reglas con campos ausentes. Se pueden consultar los metadatos de GIF, BMP, WebP, AVIF y JP2.
+
 WIN-RELEASE-GATES-20261023: La acción léxica32 y la transferencia de contadores de ejecución se aplazan hasta después del primer lanzamiento de Windows. La ordenación name se acepta con el alcance FIXED_WITH_LIMITS existente, sin equivalencia completa con Foundation. Los ajustes transfieren reglas y parámetros; los contadores siguen siendo locales. Los demás límites v1 requieren una decisión aparte. Se reutiliza el ZIP portátil sin cambios; siguen abiertas las comprobaciones de despliegue, licencias, rendimiento e interacción/entorno pendientes. [Alcance v1](../RENAME-V1-COMPATIBILITY.md).
 
 WIN-LAUNCH-CLOSEOUT-20261019：Las funciones musicales se aplazan en la primera versión de Windows. Se conserva el esquema completo, pero no está disponible, incluidas las reglas musicales desactivadas. No se ofrecen las acciones72–77 ni las plantillas exclusivas de música. Se conservan las configuraciones y los diarios; el rechazo no avanza contadores. Se mantienen autoría, copyright y plantillas generales de fotos.

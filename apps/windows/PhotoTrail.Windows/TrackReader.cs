@@ -8,32 +8,65 @@ namespace PhotoTrail.Windows;
 public record TrackPoint(double Longitude, double Latitude, double? Elevation, DateTimeOffset? Time);
 public record TrackMatch(string Status, TrackPoint? Point, string? Method, string Reason);
 
-public sealed class TrackData(IReadOnlyList<IReadOnlyList<TrackPoint>> segments)
+public sealed class TrackData
 {
-    public IReadOnlyList<IReadOnlyList<TrackPoint>> Segments { get; } =
-        Array.AsReadOnly(segments.Select(segment => (IReadOnlyList<TrackPoint>)Array.AsReadOnly(segment.ToArray())).ToArray());
+    public IReadOnlyList<IReadOnlyList<TrackPoint>> Segments { get; }
+    readonly List<(IReadOnlyList<TrackPoint> Points,int Start,int End)> runs=[];
+    readonly bool invalidOrder;
+    public bool HasTimedPoints => runs.Count!=0;
+
+    public TrackData(IReadOnlyList<IReadOnlyList<TrackPoint>> segments)
+    {
+        Segments=Array.AsReadOnly(segments.Select(s=>(IReadOnlyList<TrackPoint>)Array.AsReadOnly(s.ToArray())).ToArray());
+        foreach(var segment in Segments)
+        {
+            int start=0;
+            for(int i=0;i<segment.Count;i++)
+            {
+                if(segment[i].Time is null)
+                {
+                    if(start<i)runs.Add((segment,start,i-1));
+                    start=i+1;
+                }
+                else if(i>start && segment[i].Time<=segment[i-1].Time)
+                {
+                    invalidOrder=true;
+                    runs.Add((segment,start,i-1));
+                    start=i;
+                }
+            }
+            if(start<segment.Count)runs.Add((segment,start,segment.Count-1));
+        }
+    }
 
     public TrackMatch Match(DateTimeOffset time, TimeSpan? maximumGap = null, CancellationToken cancellation = default)
     {
         var gap = maximumGap ?? TimeSpan.FromMinutes(120);
         if (gap <= TimeSpan.Zero) return new("unmatched", null, null, "匹配间隔无效。");
-        var exact = new List<TrackPoint>(); var interpolated = new List<TrackPoint>(); var invalidOrder = false;
-        foreach (var segment in Segments)
+        cancellation.ThrowIfCancellationRequested();
+        var exact = new List<TrackPoint>(); var interpolated = new List<TrackPoint>();
+        foreach (var (segment,first,last) in runs)
         {
-            foreach (var point in segment) { cancellation.ThrowIfCancellationRequested(); if (point.Time == time) exact.Add(point); }
-            for (var index = 1; index < segment.Count; index++)
+            cancellation.ThrowIfCancellationRequested();
+            if(time<segment[first].Time || time>segment[last].Time)continue;
+            int low=first,high=last;
+            while(low<high)
             {
-                cancellation.ThrowIfCancellationRequested();
-                var before = segment[index - 1]; var after = segment[index];
-                // Missing timestamps remain a break; never filter them out and bridge neighboring points.
-                if (before.Time is not { } start || after.Time is not { } end) continue;
-                var duration = end - start;
-                if (duration <= TimeSpan.Zero) { invalidOrder = true; continue; }
-                if (time <= start || time >= end || duration > gap) continue;
+                int mid=low+(high-low)/2;
+                if(segment[mid].Time<time)low=mid+1;else high=mid;
+            }
+            var after=segment[low];
+            if(after.Time==time)exact.Add(after);
+            else
+            {
+                var before=segment[low-1];
+                var start=before.Time!.Value;
+                var duration=after.Time!.Value-start;
+                if(duration>gap)continue;
                 var fraction = (time - start).TotalSeconds / duration.TotalSeconds;
                 var longitudeDelta = (after.Longitude - before.Longitude + 540) % 360 - 180;
                 var longitude = (before.Longitude + longitudeDelta * fraction + 540) % 360 - 180;
-                var elevation = before.Elevation is { } first && after.Elevation is { } last ? first + (last - first) * fraction : (double?)null;
+                var elevation = before.Elevation is { } from && after.Elevation is { } to ? from + (to - from) * fraction : (double?)null;
                 interpolated.Add(new(longitude, before.Latitude + (after.Latitude - before.Latitude) * fraction, elevation, time));
             }
         }

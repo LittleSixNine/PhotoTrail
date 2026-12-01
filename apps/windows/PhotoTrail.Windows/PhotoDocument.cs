@@ -269,7 +269,8 @@ public sealed class PhotoDocument
         return changes;
     }
 
-    public MapPoint? Position()
+    public MapPoint? Position() => PositionWithDatum(false);
+    internal MapPoint? PositionWithDatum(bool requireDatum)
     {
         var latitude = Value("XMP-exif:GPSLatitude"); var longitude = Value("XMP-exif:GPSLongitude");
         string datum;
@@ -282,6 +283,7 @@ public sealed class PhotoDocument
             if (EmbeddedValue("GPS:GPSLongitudeRef") == "W") longitude = "-" + longitude.TrimStart('-');
             datum = EmbeddedValue("GPS:GPSMapDatum");
         }
+        if (requireDatum && string.IsNullOrWhiteSpace(datum)) return null;
         if (datum.Length > 0 && datum.Replace("-", "").Replace(" ", "").ToUpperInvariant() != "WGS84") return null;
         return double.TryParse(latitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) &&
             double.TryParse(longitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var lon) && double.IsFinite(lat) && double.IsFinite(lon) && lat is >= -90 and <= 90 && lon is >= -180 and <= 180 ? new(lon, lat) : null;

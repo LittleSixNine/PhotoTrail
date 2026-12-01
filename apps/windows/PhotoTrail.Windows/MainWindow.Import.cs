@@ -33,7 +33,7 @@ public partial class MainWindow
                         var row=new PhotoRow(doc){PairEligible=importPairing,PhysicalIdentity=batch[i].Identity};photos.Add(row);importAccepted++;
                     }catch(OperationCanceledException){throw;}catch(Exception error)when(error is IOException or UnauthorizedAccessException or ArgumentException){importReadFailures++;queue.Error(Path.GetFileName(doc.FilePath)+"："+error.Message,false);}
                 }
-                AssignImportPairs();RefreshPhotoCount();SyncPhotoStrip();importAcceptanceMs+=acceptClock.Elapsed.TotalMilliseconds;
+                RefreshPhotoCount();SyncPhotoStrip();importAcceptanceMs+=acceptClock.Elapsed.TotalMilliseconds;
             }
             await producer;
         }catch(OperationCanceledException){cancelled=true;}catch(Exception error){queue.Error(error.Message,false);}
@@ -58,13 +58,44 @@ public partial class MainWindow
     void PauseImport(object sender,RoutedEventArgs e){if(!importRunning)return;importPaused=!importPaused;importQueue!.Paused=importPaused||busy;ImportPause.Content=importPaused?L10n.Text("继续准备"):L10n.Text("暂停准备");RefreshImportProgress();}
     void PrioritizeImport(object sender,SelectionChangedEventArgs e){if(ImportPending.SelectedItem is ImportSource source)importQueue?.Prioritize(source.Path);}
     void ImportOptionsChanged(object sender,RoutedEventArgs e){if(!IsLoaded||restoringSettings)return;settings=settings with{RecursiveImport=ImportRecursive.IsChecked==true,PairImport=ImportPair.IsChecked==true};SaveSettings();ImportProgress.Text=L10n.Text("导入选项已保存，仅作用下一次导入；当前队列和既有成员不重组。");}
-    void AssignImportPairs()
+    readonly Dictionary<string,HashSet<PhotoRow>> pairMembers=new(StringComparer.OrdinalIgnoreCase);
+    void PhotoPairsChanged(object? sender,System.Collections.Specialized.NotifyCollectionChangedEventArgs change)
     {
-        foreach(var group in photos.Where(r=>r.PairEligible&&(r.Document.FileType=="JPEG"||ImportSource.Raw(r.Document.FileType))).GroupBy(r=>ImportSource.Stem(r.Document.FilePath),StringComparer.OrdinalIgnoreCase)){
-            var jpeg=group.Where(r=>r.Document.FileType=="JPEG").ToArray();var raw=group.Where(r=>ImportSource.Raw(r.Document.FileType)).ToArray();
-            if(jpeg.Length==1&&raw.Length==1){var id=group.Min(r=>r.Imported);foreach(var row in group){row.DisplayGroup=new(id,Path.GetFileNameWithoutExtension(jpeg[0].Document.FilePath)+" · JPG／RAW配对");row.PairStatus=ReferenceEquals(row,jpeg[0])?"JPEG主视图；RAW成员独立来源":"RAW成员；元数据与旁车独立，写入资格不扩展";}}
-            else if(jpeg.Length>1||raw.Length>1)foreach(var row in group)row.PairStatus="同主体配对歧义；成员独立保留，不自动传播修改";
+        if(change.Action==System.Collections.Specialized.NotifyCollectionChangedAction.Move)return;
+        if(change.Action==System.Collections.Specialized.NotifyCollectionChangedAction.Reset){pairMembers.Clear();return;}
+        var affected=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void UpdateMembers(System.Collections.IList? items,bool adding)
+        {
+            if(items is null)return;
+            foreach(PhotoRow row in items)
+            {
+                if(!row.PairEligible || (row.Document.FileType!="JPEG" && !ImportSource.Raw(row.Document.FileType)))continue;
+                var stem=ImportSource.Stem(row.Document.FilePath);
+                if(!pairMembers.TryGetValue(stem,out var members))
+                {
+                    if(!adding)continue;
+                    pairMembers[stem]=members=[];
+                }
+                if(adding)members.Add(row);else members.Remove(row);
+                if(members.Count==0)pairMembers.Remove(stem);
+                affected.Add(stem);
+            }
         }
-        RefreshPhotoRows();
+        UpdateMembers(change.OldItems,false);
+        UpdateMembers(change.NewItems,true);
+        foreach(var stem in affected)
+        {
+            if(!pairMembers.TryGetValue(stem,out var members))continue;
+            var jpeg=members.FirstOrDefault(row=>row.Document.FileType=="JPEG");
+            bool paired=members.Count==2 && jpeg is not null && members.Any(row=>ImportSource.Raw(row.Document.FileType));
+            var pair=paired?new PhotoDisplayGroup(members.Min(row=>row.Imported),Path.GetFileNameWithoutExtension(jpeg!.Document.FilePath)+" · JPG／RAW配对"):null;
+            foreach(var row in members)
+            {
+                row.DisplayGroup=pair??new(row.Imported,"");
+                row.PairStatus=paired?(ReferenceEquals(row,jpeg)?"JPEG主视图；RAW成员独立来源":"RAW成员；元数据与旁车独立，写入资格不扩展")
+                    :members.Count>1?"同主体配对歧义；成员独立保留，不自动传播修改":"独立来源";
+                row.NotifyChanged();
+            }
+        }
     }
 }

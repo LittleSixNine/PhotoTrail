@@ -24,6 +24,63 @@ static partial class Program
   var ui=(UiPreference)Field("ui")!;M3Call("SaveUi",ui with{CameraTimeZone="UTC"});Check(docs.All(d=>d.SessionZoneId==initialZone),"M9-new-session-preference-does-not-reinterpret-current-documents");M3Call("SaveUi",ui);
   var previousGpx=await PhotoGpxPlan.CreateAsync(docs);M3Call("M9SetSessionZone","America/New_York");bool stale=false;try{previousGpx.Require(docs);}catch(IOException){stale=true;}Check(stale&&docs.Select((d,i)=>d.Value(d.MainDateTag)==originals[i]).All(x=>x),"M9-current-batch-zone-invalidates-old-GPX-without-metadata-write");
   M3Call("M9SetSessionZone","Asia/Shanghai");
+  photos.SelectedItems.Clear();photos.SelectedItem=photos.Items[2];
+  Action("RemovePhotos");
+  M3Call("M9SetSessionZone","UTC");
+  Action("UndoRemovePhotos");await RemoveSettled();
+  Check(photos.Items.Count==3 && docs.All(d=>d.SessionZoneId=="UTC"),"undo-remove-uses-current-camera-zone");
+  var trackPath=Path.Combine(folder,"quick-match.gpx");
+  File.WriteAllText(trackPath,"<gpx version='1.1'><trk><trkseg><trkpt lat='45' lon='7'><time>2024-04-01T11:59:00Z</time></trkpt><trkpt lat='47' lon='9'><time>2024-04-01T12:01:00Z</time></trkpt></trkseg></trk></gpx>");
+  await (Task)M3Call("ImportTracksAsync",new[]{trackPath},false)!;await TrackWait();
+  await docs[2].SetDraftAsync(new Dictionary<string,string>{{docs[2].MainDateTag,"2024:04:01 12:00:00"}});
+  Control<TabControl>("WorkspaceTabs").SelectedIndex=1;
+  Action("M4SelectTrackTimes");await TrackWait();
+  Check(photos.SelectedItems.Count==1 && ReferenceEquals(Doc(photos.SelectedItem),docs[2]),"time-select-uses-camera-zone-on-wall-clock");
+  photos.SelectAll();await Responsive();
+  var preview=(PhotoThumbnail)Field("m4Preview")!;
+  foreach(var (count,expected) in new[]{(1,0),(2,1),(3,2),(10,7)})
+  {
+   preview.ShowSelectionCount(count);
+   Check(((Grid)preview.Children[0]).Children.Cast<UIElement>().Count(p=>p.Visibility==Visibility.Visible)==expected,"preview-layer-count-"+count);
+  }
+  preview.ShowSelectionCount(photos.SelectedItems.Count);
+  var sidebar=(ScrollViewer)Field("m4Sidebar")!;
+  window.UpdateLayout();
+  var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(sidebar.ActualWidth),(int)Math.Ceiling(sidebar.ActualHeight),96,96,PixelFormats.Pbgra32);
+  bitmap.Render(sidebar);
+  var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+  using(var stream=File.Create(Path.Combine(folder,"map-sidebar.png")))png.Save(stream);
+  var existing=docs.Take(2).Select(d=>d.Position()).ToArray();
+  Control<CheckBox>("BatchOverwrite").IsChecked=true;
+  var fill=(Button)Field("fillMissingLocations")!;
+  Check(fill.IsEnabled,"fill-missing-available-with-manual-selection");
+  fill.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  for(int i=0;i<400 && (docs[2].Position() is null || Control<CheckBox>("BatchOverwrite").IsChecked!=true);i++)await Task.Delay(25);
+  await TrackWait();
+  Check(docs[2].Position() is {Longitude:8,Latitude:46} && docs.Take(2).Select(d=>d.Position()).SequenceEqual(existing),"fill-missing-interpolates-and-keeps-existing-gps / "+TrackBatchStatus);
+  Check(Control<CheckBox>("BatchOverwrite").IsChecked==true,"quick-fill-preserves-advanced-overwrite-preference");
+  Action("UndoLastApply");
+  Check(docs[2].Position() is null && docs[2].Value(docs[2].MainDateTag).StartsWith("2024:04:01"),"undo-quick-fill-keeps-prior-date-draft");
+  photos.SelectedItems.Clear();photos.SelectedItem=photos.Items[2];
+  docs[2].SetDraft(PhotoDocument.PositionChanges(new(8,46),null,"GPS"));
+  M3Call("RefreshM4Map");
+  var star=(Button)Field("favoriteStar")!;
+  Check(star.IsEnabled && (string)star.Content=="☆","GPX-draft-position-can-be-favorited");
+  var edit=window.Dispatcher.BeginInvoke(()=>{
+   var dialog=window.OwnedWindows.Cast<Window>().Single(w=>w.IsVisible);
+   try
+   {
+    Check(Control<TextBox>("FavoriteLongitude").Text=="8" && Control<TextBox>("FavoriteLatitude").Text=="46","star-prefills-exact-coordinates");
+    Input("FavoriteName","Trail crossing");
+    var save=M2Children(dialog).OfType<Button>().Single(b=>AutomationProperties.GetAutomationId(b)=="M4FavoriteSave");
+    save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   }finally{dialog.Close();}
+  });
+  star.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await edit;
+  Check((string)star.Content=="★" && MapWorkspace.Read(MapWorkspace.DefaultPath).State.Favorites.Any(f=>f.Name=="Trail crossing" && f.Point==new MapPoint(8,46)),"star-saves-named-point-to-local-favorites");
+  star.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Check((string)star.Content=="☆" && !MapWorkspace.Read(MapWorkspace.DefaultPath).State.Favorites.Any(f=>f.Name=="Trail crossing") && docs[2].Position()==new MapPoint(8,46),"star-removes-favorite-without-changing-photo-draft");
+  docs[2].ClearDraft();M3Call("M9SetSessionZone","Asia/Shanghai");Control<TabControl>("WorkspaceTabs").SelectedIndex=0;
   docs[0].SetDraft(new Dictionary<string,string>{{"XMP-dc:Title","M9 metadata zero"}});docs[0].SetDraft(PhotoDocument.PositionChanges(new(11,51),null,"MANUAL"));
   docs[1].SetDraft(new Dictionary<string,string>{{"XMP-dc:Description","M9 metadata one"}});docs[1].SetDraft(PhotoDocument.PositionChanges(new(12,52),null,"MANUAL"));
   docs[2].SetDraft(new Dictionary<string,string>{{"XMP-photoshop:City","M9 manual missing region"}});docs[2].MarkMapDraft(["XMP-photoshop:City"]);

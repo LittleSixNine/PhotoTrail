@@ -14,6 +14,13 @@ static class TrackChecks
         var track=Parse(Wrap("<trkseg>"+a+b+"</trkseg>"));
         Check(track.Segments[0].Count==2,"GPX retains two points");
         var middle=track.Match(time);
+        foreach(var (start,end) in new[]{(180,-180),(-180,180)})
+        {
+            var meridian=Parse(Wrap($"<trkseg><trkpt lat='1' lon='{start}'/><trkpt lat='2' lon='{end}'/></trkseg>"));
+            using var payload=System.Text.Json.JsonDocument.Parse(TrackMapPayload.Build(meridian,"meridian"));
+            var line=payload.RootElement.GetProperty("geojson").GetProperty("features")[0].GetProperty("geometry").GetProperty("coordinates");
+            Check(line.GetArrayLength()==2&&line[0][0].GetDouble()==start&&line[1][0].GetDouble()==start&&line[1][1].GetDouble()==2,"equivalent meridians retain both latitudes without a false crossing");
+        }
         Check(middle.Status=="matched" && middle.Point!.Latitude==11 && Math.Abs(middle.Point.Longitude)==180 && middle.Point.Elevation==150,"same-segment interpolation crosses antimeridian safely");
         Check(track.Match(time.AddMinutes(-1)).Method=="recorded","exact timestamp prefers recorded point");
         Check(track.Match(time.AddMinutes(-2)).Status=="unmatched","no extrapolation before track");
@@ -28,6 +35,8 @@ static class TrackChecks
         Check(reverse.Match(time).Status=="unmatched","backward time refuses interpolation");
         var overlap=Parse(Wrap("<trkseg>"+a+b+"</trkseg><trkseg>"+a.Replace("lat='10'","lat='20'")+b.Replace("lat='12'","lat='22'")+"</trkseg>"));
         Check(overlap.Match(time).Status=="ambiguous","different simultaneous positions are ambiguous");
+        var recorded=Parse(Wrap("<trkseg>"+a+b+"</trkseg><trkseg>"+a.Replace("00:00:00Z","00:01:00Z")+"</trkseg>"));
+        Check(recorded.Match(time) is {Method:"recorded",Point.Latitude:10},"recorded point takes precedence over overlapping interpolation");
         var untimed=Parse(Wrap("<trkseg><trkpt lat='0' lon='0'/><trkpt lat='1' lon='1'/></trkseg>"));
         Check(untimed.Segments[0].Count==2 && untimed.Match(time).Status=="unmatched","untimed geometry retained only for display");
         var offset=Parse(Wrap("<trkseg>"+a.Replace("00:00:00Z","09:00:00+09:00")+b+"</trkseg>"));

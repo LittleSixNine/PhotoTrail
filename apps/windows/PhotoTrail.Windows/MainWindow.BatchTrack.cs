@@ -16,7 +16,7 @@ public partial class MainWindow
     internal long batchTrackStartedTicks,batchTrackEndedTicks,batchTrackCancelTicks;
     internal readonly Dictionary<string,double> batchTrackTimings=[];
     internal int batchTrackRequests;
-    TrackSnapshot[] ParticipatingTracks() => (BatchCurrentOnly.IsChecked==true ? tracks.Where(r=>ReferenceEquals(r,TrackList.SelectedItem)) : tracks).Where(r=>!r.SourceUnavailable&&r.Data.Segments.Any(s=>s.Any(p=>p.Time is not null))).Select(r=>r.Snapshot).ToArray();
+    TrackSnapshot[] ParticipatingTracks() => (BatchCurrentOnly.IsChecked==true ? tracks.Where(r=>ReferenceEquals(r,TrackList.SelectedItem)) : tracks).Where(r=>!r.SourceUnavailable&&r.Data.HasTimedPoints).Select(r=>r.Snapshot).ToArray();
     void InvalidateBatchTrack() {
         batchTrackRevision++;batchTrackRequest?.Cancel();
         if(trackBatch is {} batch)foreach(var row in batch.Rows)row.Document.DraftChanged-=InvalidateBatchTrack;
@@ -40,7 +40,8 @@ public partial class MainWindow
         foreach(var row in batch.Rows)await row.Document.EnsureUnchangedAsync(token);
         foreach(var source in batch.Tracks)await TrackSnapshots.EnsureSourceAsync(source,token);
     }
-    private async void ComputeBatchTrack(object sender,RoutedEventArgs e) {
+    private async void ComputeBatchTrack(object sender,RoutedEventArgs e) => await ComputeTrackBatchAsync();
+    private async Task ComputeTrackBatchAsync() {
         if(busy||checkingEnvironment||renameRecoveryRequired)return;
         if(Fields.Any(f=>f.Apply.IsChecked==true)){BatchTrackStatus.Text=L10n.Message(L10n.Text("请先应用或撤销编辑区输入；未改变输入或草稿。"));return;}
         ClearMatchMarker();var rows=Selected;var sources=ParticipatingTracks();
@@ -84,7 +85,8 @@ public partial class MainWindow
         if(busy||trackBatch is not {} batch||!TrackBatchCurrent(batch)||BatchTrackResults.SelectedItem is not BatchTrackResult{Point:{} point})return;
         ClearPlacePreview();clipboardGpsPreview=false;matchedTrackSource=null;trackMatchRevision++;batchTrackViewing=true;currentPreview=new(point.Longitude,point.Latitude);previewAltitude=point.Elevation;previewMethod="GPS";UpdateGpsButton();PostPreview();
     }
-    private async void ApplyBatchTrack(object sender,RoutedEventArgs e) {
+    private async void ApplyBatchTrack(object sender,RoutedEventArgs e) => await ApplyTrackBatchAsync();
+    private async Task ApplyTrackBatchAsync() {
         if(busy||checkingEnvironment||renameRecoveryRequired||trackBatch is not {} batch)return;
         if(Fields.Any(f=>f.Apply.IsChecked==true)){BatchTrackStatus.Text=L10n.Message(L10n.Text("请先处理编辑区输入，匹配结果未应用。"));return;}
         if(!TrackBatchCurrent(batch)){InvalidateBatchTrack();return;}

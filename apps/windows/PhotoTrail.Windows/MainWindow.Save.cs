@@ -113,7 +113,7 @@ public partial class MainWindow
                 catch(Exception error){bool exists=plan.Mode!=SaveMode.Inplace&&(File.Exists(item.Target)||item.Companion is {} companion&&File.Exists(companion));saveResults.Add(new(item.Target,null,null,exists?"结果未知":"失败",error.Message+(exists?"；磁盘已有目标，所有权／交付状态未确认，禁止盲重试。":"")));}
             }
         }catch(OperationCanceledException){foreach(var item in plan.Items.Where(i=>saveResults.All(r=>r.Path!=i.Target)))saveResults.Add(new(item.Target,null,null,"取消","未执行；草稿保留。"));}
-        catch(Exception error){foreach(var item in plan.Items.Where(i=>saveResults.All(r=>r.Path!=i.Target)))saveResults.Add(new(item.Target,null,null,"未执行","批次准备失败，草稿保留："+error.Message));SaveSummary.Text+=L10n.Text("\n批次失败：")+L10n.Message(error.Message);}
+        catch(Exception error){foreach(var item in plan.Items.Where(i=>saveResults.All(r=>r.Path!=i.Target)))saveResults.Add(new(item.Target,null,null,"失败",L10n.Text("未执行；草稿保留。")+" "+L10n.Message(error.Message)));SaveSummary.Text+=L10n.Text("\n批次失败：")+L10n.Message(error.Message);}
         finally {
             saveTimings["writeAndReadbackMs"]=clock.Elapsed.TotalMilliseconds;saveTimings["exifRequests"]=Interlocked.Read(ref ExifToolClient.RequestCount)-exif;saveTimings["dateHostRequests"]=Interlocked.Read(ref DateAdapter.StartedProcesses)-hosts;
             lastApply=null;InvalidateDates();InvalidateBatchTrack();RenameRulesChanged(this,new RoutedEventArgs());RefreshPhotoRows();RefreshMatchPhoto();_=PostPhotosAsync();await LoadInplaceRecords();EndOperation();

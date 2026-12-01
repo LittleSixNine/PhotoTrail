@@ -1,3 +1,7 @@
+## 2026-12-01 · Windows 开发版
+
+补齐地图两步匹配、照片坐标收藏、多选预览和改名缺字段选项。修正跨日界线轨迹显示、深目录改名与恢复、批次保存准备失败计数，以及移除后撤销时的相机时区。新格式可查看元数据，JPEG／RAW 配对随同名成员的增减更新。
+
 WIN-V1-TIMING-20261023: Mac v1 actions66–71 now accept the bounded non-music photo/file/date template subset documented below. Legal unused lexical dictionaries, caseSensitive on pure insertion actions1/2/5, and an unused timeZone are retained through import, local save/reload and export. Matching actions still reject unproved case folding; unknown template tokens reject the whole preset. This is Windows validation; final Mac consumption remains PENDING. No performance optimization is included.
 
 ## 2026-10-23 · Windows发行门资料

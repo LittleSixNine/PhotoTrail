@@ -108,12 +108,13 @@ public sealed record RenamePlan(ReadOnlyCollection<RenameFile> Files,bool Explic
         return ApplyVerified(name,rules,index,metadata,null);
     }
     public static async Task<string> ApplyAsync(string name,IReadOnlyList<RenameRule> rules,int index,Func<string,string?>? metadata=null,CancellationToken token=default) {
-        var frozenRules=rules.ToArray();RenameLaunchSupport.RequireAvailable(frozenRules);string? captured=frozenRules.Any(r=>r.Kind is "date-set" or "date-prefix")?Required(metadata,"captured"):null;
-        var texts=new List<string>();if(captured is not null)texts.Add(VerifiedPhotoDate.Bridge(captured));if(UsesDates(frozenRules))foreach(var key in new[]{"captured","File:FileCreateDate","File:FileModifyDate","PhotoTrail:RenameReferenceDate"})if(metadata?.Invoke(key) is {} raw)texts.Add(RenameInput.BridgeDate(raw));
+        var frozenRules=rules.ToArray();RenameLaunchSupport.RequireAvailable(frozenRules);string? captured=frozenRules.Any(r=>r.Kind is "date-set" or "date-prefix")?metadata?.Invoke("captured"):null;
+        if(string.IsNullOrEmpty(captured))captured=null;
+        var texts=new List<string>();if(captured is not null)texts.Add(VerifiedPhotoDate.Bridge(captured));if(UsesDates(frozenRules))foreach(var key in new[]{"captured","File:FileCreateDate","File:FileModifyDate","PhotoTrail:RenameReferenceDate"})if(metadata?.Invoke(key) is {Length:>0} raw)texts.Add(RenameInput.BridgeDate(raw));
         var dates=await RenameTransform.PrepareDatesAsync(texts,frozenRules,token);
         return ApplyVerified(name,frozenRules,index,metadata,captured is null?null:dates.GetValueOrDefault(VerifiedPhotoDate.Bridge(captured)),dates);
     }
-    internal static string ApplyVerified(string name,IReadOnlyList<RenameRule> rules,int index,Func<string,string?>? metadata,VerifiedPhotoDate? date,IReadOnlyDictionary<string,VerifiedPhotoDate?>? dates=null,List<string>? steps=null,Func<int,int>? ordinal=null,Action<int,int,bool>? completed=null)
+    internal static string ApplyVerified(string name,IReadOnlyList<RenameRule> rules,int index,Func<string,string?>? metadata,VerifiedPhotoDate? date,IReadOnlyDictionary<string,VerifiedPhotoDate?>? dates=null,List<string>? steps=null,Func<int,int>? ordinal=null,Action<int,int,bool>? completed=null,bool skipMissingFields=true,Action? retained=null)
     {
         RenameLaunchSupport.RequireAvailable(rules);
         if (rules.Count > 64 || index < 0) throw new ArgumentException("规则数量或序号无效。");
@@ -125,9 +126,21 @@ public sealed record RenamePlan(ReadOnlyCollection<RenameFile> Files,bool Explic
             int itemIndex=ordinal?.Invoke(ruleIndex)??index;
             if(rule.Kind=="action") {
                 var transformed=RenameTransform.Apply(name,rule,itemIndex,metadata,date,dates);
-                name=transformed.Skip?original:transformed.Name;steps?.Add(name+(transformed.Issue is null?"":" ["+transformed.Issue+"]"));
+                bool missingField=transformed.Issue is "missingDate" or "missingTag";
+                bool keepOriginal=missingField ? !skipMissingFields : transformed.Skip;
+                name=keepOriginal?original:transformed.Name;
+                steps?.Add(name+(transformed.Issue is null?"":" ["+transformed.Issue+"]"));
                 completed?.Invoke(ruleIndex,itemIndex,transformed.Issue is null);
-                if(transformed.Skip)break;
+                if(keepOriginal){retained?.Invoke();break;}
+                continue;
+            }
+            var sourceTag=rule.Kind switch{"city-prefix"=>"city","model-suffix"=>"model","date-prefix" or "date-set"=>"captured",_=>null};
+            if(sourceTag is not null && string.IsNullOrEmpty(metadata?.Invoke(sourceTag)))
+            {
+                if(!skipMissingFields){name=original;retained?.Invoke();}
+                steps?.Add(name+" [missing: "+sourceTag+"]");
+                completed?.Invoke(ruleIndex,itemIndex,false);
+                if(!skipMissingFields)break;
                 continue;
             }
             var (stem,extension)=RenameTransform.Split(name);

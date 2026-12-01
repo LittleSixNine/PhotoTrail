@@ -35,6 +35,11 @@ public static class TrackMapPayload
                 {
                     var before = line[^1]; var edge = before[0] > 0 ? 180.0 : -180.0;
                     var unwrapped = point.Longitude + (before[0] > 0 ? 360 : -360);
+                    if (unwrapped == before[0])
+                    {
+                        line.Add([edge, point.Latitude]);
+                        continue;
+                    }
                     var fraction = (edge - before[0]) / (unwrapped - before[0]);
                     var latitude = before[1] + (point.Latitude - before[1]) * fraction;
                     line.Add([edge, latitude]); AddFeature(line); line = [[-edge, latitude]];

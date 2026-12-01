@@ -6,6 +6,15 @@ static class RenameExecutionChecks
   var passed=0;void Check(bool value){if(!value)throw new Exception("Rename execution assertion failed");passed++;}
   var output=Environment.GetEnvironmentVariable("PHOTOTRAIL_TEST_OUTPUT")??throw new Exception("Missing private output");var folder=Path.Combine(output,"rename-execution-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
   var journals=Path.Combine(folder,"journals");var a=Path.Combine(folder,"a.jpg");var b=Path.Combine(folder,"b.jpg");var xmp=Path.ChangeExtension(a,".xmp");
+  var deep=folder;
+  while(deep.Length<260)deep=Path.Combine(deep,"long-directory");
+  Directory.CreateDirectory(deep);
+  var original=Path.Combine(deep,"source.jpg");
+  File.WriteAllText(original,"long path content");
+  var longPlan=await RenamePlan.BuildAsync([original],[new("prefix","renamed-")],false);
+  var longResult=await RenameExecutor.ExecuteAsync(longPlan,journals);
+  Check(longResult.Complete&&File.ReadAllText(Path.Combine(deep,"renamed-source.jpg"))=="long path content");
+  Check((await RenameExecutor.RestoreAsync(longResult.Journal,journals)).Complete&&File.ReadAllText(original)=="long path content");
   File.WriteAllText(a,"synthetic-A");File.WriteAllText(b,"synthetic-B");File.WriteAllText(xmp,"synthetic-sidecar");
   var lockFile=Path.Combine(folder,"lock.bin");File.WriteAllText(lockFile,"identity-check");
   using(var handle=WindowsRename.Open(lockFile))

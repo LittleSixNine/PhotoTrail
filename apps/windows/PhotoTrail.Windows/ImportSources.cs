@@ -22,7 +22,8 @@ internal sealed record ImportSource(string Path,FileIdentity Identity,long Lengt
         return new(path,new(info.Volume,info.High,info.Low),file.Length,DateTime.FromFileTimeUtc(basic.Created),DateTime.FromFileTimeUtc(basic.Written),basic.Changed);
     }
     internal void RequireCurrent(){if(Read(Path)!=this)throw new IOException("枚举／读取／接纳之间来源版本改变，未接纳。");}
-    internal static readonly Dictionary<string,string> Types=new(StringComparer.OrdinalIgnoreCase){[".jpg"]="JPEG",[".jpeg"]="JPEG",[".png"]="PNG",[".heic"]="HEIC",[".dng"]="DNG",[".tif"]="TIFF",[".tiff"]="TIFF",[".xmp"]="XMP",[".arw"]="ARW",[".nef"]="NEF",[".raf"]="RAF",[".cr2"]="CR2",[".cr3"]="CR3",[".rw2"]="RW2",[".orf"]="ORF",[".pef"]="PEF"};
+    internal static readonly Dictionary<string,string> Types=new(StringComparer.OrdinalIgnoreCase){[".jpg"]="JPEG",[".jpeg"]="JPEG",[".png"]="PNG",[".heic"]="HEIC",[".dng"]="DNG",[".tif"]="TIFF",[".tiff"]="TIFF",[".xmp"]="XMP",[".arw"]="ARW",[".nef"]="NEF",[".raf"]="RAF",[".cr2"]="CR2",[".cr3"]="CR3",[".rw2"]="RW2",[".orf"]="ORF",[".pef"]="PEF",
+        [".jpe"]="JPEG",[".gif"]="GIF",[".bmp"]="BMP",[".webp"]="WEBP",[".avif"]="AVIF",[".jp2"]="JP2"};
     internal static bool Raw(string type)=>type is "DNG" or "ARW" or "NEF" or "RAF" or "CR2" or "CR3" or "RW2" or "ORF" or "PEF";
     internal static string Stem(string path)=>System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!,System.IO.Path.GetFileNameWithoutExtension(path));
 }

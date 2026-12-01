@@ -18,6 +18,7 @@ public partial class MainWindow
     PhotoThumbnail? m4Preview;
     Button? m4Toggle,m4Layer,m4Undo,m4GpsCopy,m4StripToggle,m4Tools;
     WrapPanel? m4LayerBar;
+    Button? selectByTrackTime,fillMissingLocations,favoriteStar;
     bool? m4StripChoice;
     GridLength m4StripHeight=new(132);
     GridSplitter? m4Vertical,m4Horizontal;
@@ -31,15 +32,27 @@ public partial class MainWindow
         if(m4Ready)return;m4Ready=true;
         m4Rows=M4MapWorkspace;m4Rows.RowDefinitions.Add(new(){Height=new(1,GridUnitType.Star)});m4Rows.RowDefinitions.Add(new(){Height=new(6)});m4Rows.RowDefinitions.Add(new(){Height=new(132),MinHeight=132});
         m4Columns=new Grid();m4Columns.ColumnDefinitions.Add(new(){Width=new(300),MinWidth=260});m4Columns.ColumnDefinitions.Add(new(){Width=new(6)});m4Columns.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star),MinWidth=420});m4Rows.Children.Add(m4Columns);
-        var side=new StackPanel{Margin=new(10,0,10,6)};m4Sidebar=new ScrollViewer{Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};m4Columns.Children.Add(m4Sidebar);
+        var side=new StackPanel{Margin=new(10,0,10,6)};m4Sidebar=new ScrollViewer{Content=side,VerticalScrollBarVisibility=ScrollBarVisibility.Visible,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};m4Columns.Children.Add(m4Sidebar);
         M4Text(side,M4("Title"),true);m4Preview=new PhotoThumbnail{Strip=true,Height=200,Margin=new(2,8,2,8)};AutomationProperties.SetName(m4Preview,M4("Title"));side.Children.Add(m4Preview);
-        m4Selection=new TextBlock{TextWrapping=TextWrapping.Wrap,FontWeight=FontWeights.SemiBold,Margin=new(2,4,2,4)};side.Children.Add(m4Selection);m4Position=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new(2,3,2,6)};side.Children.Add(m4Position);m4GpsSummary=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new(2,3,2,6)};side.Children.Add(m4GpsSummary);
+        m4Selection=new TextBlock{TextWrapping=TextWrapping.Wrap,FontWeight=FontWeights.SemiBold,Margin=new(2,4,2,4)};var selectionHeader=new DockPanel();side.Children.Add(selectionHeader);
+        favoriteStar=new Button{Width=32,Height=32,FontSize=19,Padding=new(0)};
+        AutomationProperties.SetAutomationId(favoriteStar,"favoriteCurrentLocation");
+        favoriteStar.Click+=TogglePhotoFavorite;DockPanel.SetDock(favoriteStar,Dock.Right);
+        selectionHeader.Children.Add(favoriteStar);selectionHeader.Children.Add(m4Selection);m4Position=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new(2,3,2,6)};side.Children.Add(m4Position);m4GpsSummary=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new(2,3,2,6)};side.Children.Add(m4GpsSummary);
         m4Commands=new StackPanel();side.Children.Add(m4Commands);m4Commands.Children.Add(M4Button("Location",(_,_)=>M4Location()));
         var clear=new Button{Content=new TextBlock{Text=L10n.Text("清除定位…"),TextWrapping=TextWrapping.Wrap},HorizontalContentAlignment=HorizontalAlignment.Left};AutomationProperties.SetName(clear,L10n.Text("清除定位…"));AutomationProperties.SetAutomationId(clear,"M9ClearLocation");clear.Click+=M9ClearLocation;m4Commands.Children.Add(clear);
         var zone=new Button{Content=new TextBlock{Text=L10n.Text("当前批次相机时区…"),TextWrapping=TextWrapping.Wrap},HorizontalContentAlignment=HorizontalAlignment.Left};AutomationProperties.SetName(zone,L10n.Text("当前批次相机时区…"));AutomationProperties.SetAutomationId(zone,"M9SessionZoneMap");zone.Click+=M9OpenSessionZone;m4Commands.Children.Add(zone);m4Commands.Children.Add(M4Button("Region",(_,_)=>M4Borrow("Region",[M4ManualRegion],650,600)));M4Text(m4Commands,M4("RegionLimit"));
         var favorite=new StackPanel();var favorites=new Expander{Header=M4("Favorites"),IsExpanded=true,Content=favorite,Margin=new(0,10,0,10)};side.Children.Add(favorites);FavoriteList.Width=double.NaN;FavoriteList.MaxHeight=180;M3Move(favorite,FavoriteList);M3Move(favorite,FavoritesExpanded);favorite.Children.Add(M4Button("FavoriteEdit",(_,_)=>M4FavoriteEditor()));M4Text(favorite,M4("FavoriteNotice"));
         var trackPanel=new StackPanel();var trackSection=new Expander{Header=M4("Tracks"),Content=trackPanel,IsExpanded=true};side.Children.Add(trackSection);M3Move(trackPanel,TrackReadButton);M3Move(trackPanel,TrackDisplayRows);TrackDisplayRows.MaxHeight=300;TrackDisplayRows.HorizontalContentAlignment=HorizontalAlignment.Stretch;ScrollViewer.SetHorizontalScrollBarVisibility(TrackDisplayRows,ScrollBarVisibility.Disabled);TrackDisplayRows.SetBinding(Selector.SelectedItemProperty,new Binding("SelectedItem"){Source=TrackList,Mode=BindingMode.TwoWay});
-        M3Move(trackPanel,TrackInfo);M4Text(trackPanel,M4("TrackNotice"));trackPanel.Children.Add(M4Button("TimeSelect",M4SelectTrackTimes));trackPanel.Children.Add(M4Button("Match",(_,_)=>M4OpenMatching()));trackPanel.Children.Add(M4Button("TrackTools",(_,_)=>M4Borrow("TrackTools",[M4TrackAdjustment],700,620)));M3Move(trackPanel,TrackRemoveButton);trackPanel.Children.Add(M4Button("TrackHistory",(_,_)=>M4Borrow("TrackHistory",[M4TrackHistoryControls,M4OldTrackWorkspace],700,550)));
+        M3Move(trackPanel,TrackInfo);
+        selectByTrackTime=M4Button("TimeSelect",M4SelectTrackTimes);
+        ((TextBlock)selectByTrackTime.Content).Text="1. "+M4("TimeSelect");
+        fillMissingLocations=M4Button("FillMissing",FillMissingTrackLocations);
+        ((TextBlock)fillMissingLocations.Content).Text="2. "+M4("FillMissing");
+        trackPanel.Children.Add(selectByTrackTime);
+        trackPanel.Children.Add(fillMissingLocations);
+        trackPanel.Children.Add(M4Button("Match",(_,_)=>M4OpenMatching()));
+        trackPanel.Children.Add(M4Button("TrackTools",(_,_)=>M4Borrow("TrackTools",[M4TrackAdjustment],700,620)));M3Move(trackPanel,TrackRemoveButton);trackPanel.Children.Add(M4Button("TrackHistory",(_,_)=>M4Borrow("TrackHistory",[M4TrackHistoryControls,M4OldTrackWorkspace],700,550)));
         side.Children.Add(M4Button("Gpx",(_,_)=>M4Borrow("Gpx",[PhotoGpxPanel],700,600)));m4Undo=M4Button("Undo",UndoLastApply);side.Children.Add(m4Undo);m4GpsCopy=M4Button("Save",M1PrepareGpsCopy);side.Children.Add(m4GpsCopy);
         var details=new StackPanel();M3Move(details,FavoriteStatus);M3Move(details,TrackWorkspaceStatus);side.Children.Add(new Expander{Header=M4("More"),Content=details,Margin=new(2,10,2,2)});
         m4Vertical=new GridSplitter{Width=6,HorizontalAlignment=HorizontalAlignment.Stretch,ResizeBehavior=GridResizeBehavior.PreviousAndNext};Grid.SetColumn(m4Vertical,1);m4Columns.Children.Add(m4Vertical);
@@ -66,8 +79,18 @@ public partial class MainWindow
         m4StripToggle!.ToolTip=L10n.Text("显示或收起照片条");
     }
     void RefreshM4Map(){
-        if(!m4Ready||m4Preview is null)return;var selected=Selected;var current=Photos.SelectedItem as PhotoRow??selected.FirstOrDefault();m4Preview.Document=current?.Document;m4Preview.Visibility=current is null?Visibility.Collapsed:Visibility.Visible;
-        m4Selection!.Text=current is null?M4("Empty"):M4Format("Selection",selected.Length,current.Name)+"\n"+current.Document.Value(current.Document.MainDateTag);int gpsDrafts=selected.Count(r=>r.Document.Draft.Keys.Any(k=>k.StartsWith("XMP-exif:GPS",StringComparison.Ordinal)));m4GpsSummary!.Text=M4Format("LocationSummary",selected.Count(r=>r.Document.Position()is null),selected.Count(r=>r.Document.Position()is not null),selected.Count(r=>!r.Document.CanStage))+(gpsDrafts==0?"":"\n"+M4Format("GpsPending",gpsDrafts));
+        if(!m4Ready||m4Preview is null||fillMissingLocations is null||m4Toolbar is null)return;var selected=Selected;var current=Photos.SelectedItem as PhotoRow??selected.FirstOrDefault();m4Preview.Document=current?.Document;m4Preview.Visibility=current is null?Visibility.Collapsed:Visibility.Visible;
+        m4Selection!.Text=current is null?M4("Empty"):M4Format("Selection",selected.Length,current.Name)+"\n"+current.Document.Value(current.Document.MainDateTag);int gpsDrafts=selected.Count(r=>r.Document.Draft.Keys.Any(k=>k.StartsWith("XMP-exif:GPS",StringComparison.Ordinal)));var readable=selected.Where(r=>r.Document.InspectionError.Length==0).ToArray();
+        int located=readable.Count(r=>r.Document.Position() is not null);
+        bool timed=tracks.Any(r=>!r.SourceUnavailable && r.Data.HasTimedPoints);
+        bool ready=!busy&&!checkingEnvironment&&!renameRecoveryRequired&&timed;
+        selectByTrackTime!.IsEnabled=ready && photos.Count>0;
+        fillMissingLocations!.IsEnabled=ready && readable.Any(r=>r.Document.CanStage && r.Document.Position() is null);
+        selectByTrackTime.FontWeight=selectByTrackTime.IsEnabled && !fillMissingLocations.IsEnabled?FontWeights.Bold:FontWeights.Normal;
+        fillMissingLocations.FontWeight=fillMissingLocations.IsEnabled?FontWeights.Bold:FontWeights.Normal;
+        m4GpsSummary!.Text=M4Format("LocationSummary",readable.Length-located,located,selected.Count(r=>!r.Document.CanStage))+(gpsDrafts==0?"":"\n"+M4Format("GpsPending",gpsDrafts));
+        RefreshFavoriteStar();
+        m4Preview.ShowSelectionCount(selected.Length);
         var point=current?.Document.Position();m4Position!.Text=point is null?M4("NoPosition"):M4Format("Latitude")+": "+DisplayCoordinate(point.Latitude)+"\n"+M4("Longitude")+": "+DisplayCoordinate(point.Longitude);
         m4Sidebar!.IsEnabled=m4Toolbar!.IsEnabled=m4Commands!.IsEnabled=!busy&&!renameRecoveryRequired; m4Filter!.IsEnabled=m4Sort!.IsEnabled=!busy;
         m4Undo!.IsEnabled=!busy&&!renameRecoveryRequired&&LastApplyCurrent();m4GpsCopy!.IsEnabled=!busy&&!renameRecoveryRequired&&gpsDrafts>0;
@@ -95,15 +118,37 @@ public partial class MainWindow
         if(busy||!mapReady||Photos.SelectedItem is not PhotoRow row||row.Document.Position()is not {} point)return;
         MapView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{type="match-preview",point,focus=true}));
     }
+    async void FillMissingTrackLocations(object sender,RoutedEventArgs e)
+    {
+        if(busy||checkingEnvironment||renameRecoveryRequired)return;
+        if(InspectorHasInput()){Status.Text=L10n.Text("请先处理编辑区输入，匹配结果未应用。");return;}
+        var overwrite=BatchOverwrite.IsChecked;
+        var currentOnly=BatchCurrentOnly.IsChecked;
+        try
+        {
+            BatchOverwrite.IsChecked=false;
+            BatchCurrentOnly.IsChecked=false;
+            InvalidateBatchTrack();
+            await ComputeTrackBatchAsync();
+            if(trackBatch is {} batch && batch.Results.Any(row=>row.Point is not null))
+                await ApplyTrackBatchAsync();
+            Status.Text=BatchTrackStatus.Text;
+        }
+        finally
+        {
+            BatchOverwrite.IsChecked=overwrite;
+            BatchCurrentOnly.IsChecked=currentOnly;
+        }
+    }
     async void M4SelectTrackTimes(object sender,RoutedEventArgs e){
         if(busy||renameRecoveryRequired||!DiscardEditor())return;
         BeginOperation();try{
-            var sources=tracks.Where(t=>!t.SourceUnavailable&&t.Data.Segments.Any(s=>s.Any(p=>p.Time is not null))).ToArray();
+            var sources=tracks.Where(t=>!t.SourceUnavailable&&t.Data.HasTimedPoints).ToArray();
             if(sources.Length==0){Status.Text=L10n.Message(M4("NoTimedTracks"));return;}
             foreach(var source in sources)await EnsureTrackSource(source,operation!.Token);
             operation!.Token.ThrowIfCancellationRequested();
             var ranges=sources.SelectMany(t=>t.Data.Segments).Select(s=>s.Where(p=>p.Time is not null).Select(p=>p.Time!.Value).ToArray()).Where(s=>s.Length>0).Select(s=>(Start:s.Min(),End:s.Max())).ToArray();
-            var selected=photos.Where(r=>r.Document.VerifiedCaptureDate?.Instant() is {} time&&ranges.Any(s=>time>=s.Start&&time<=s.End)).Where(r=>Photos.Items.Contains(r)).ToArray();var old=Selected;fillingEditor=true;try{Photos.SelectedItems.Clear();foreach(var row in selected)Photos.SelectedItems.Add(row);}finally{fillingEditor=false;}PhotoSelected(Photos,new SelectionChangedEventArgs(SelectorEvent(),old,selected));Status.Text=L10n.Message(M4Format("TimeSelection",selected.Length));
+            var selected=photos.Where(r=>SessionTime.Instant(r.Document.VerifiedCaptureDate,r.Document.SessionZoneId,out _) is {} time&&ranges.Any(s=>time>=s.Start&&time<=s.End)).Where(r=>Photos.Items.Contains(r)).ToArray();var old=Selected;fillingEditor=true;try{Photos.SelectedItems.Clear();foreach(var row in selected)Photos.SelectedItems.Add(row);}finally{fillingEditor=false;}PhotoSelected(Photos,new SelectionChangedEventArgs(SelectorEvent(),old,selected));Status.Text=L10n.Message(M4Format("TimeSelection",selected.Length));
         }catch(OperationCanceledException){Status.Text=L10n.Message(M4("SelectCancelled"));}catch(Exception error){Status.Text=L10n.Message(M4("SelectFailed")+L10n.Message(error.Message));}finally{EndOperation();}
     }
 }

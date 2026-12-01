@@ -153,7 +153,9 @@ public sealed record MetadataPreset(string Name, IReadOnlyList<MetadataOperation
         }
         foreach (var op in preset.Operations) {
             cancellation.ThrowIfCancellationRequested();if(!MetadataFields.CanEdit(photo,op.Tag))throw new ArgumentException("目的字段不具备实际写入资格。"); string? value;
-            if (op.Action == "copy") { value = Current(op.Value); if (value is null) { skipped++; continue; } if(photo.IsBatchSnapshot&&VerifiedMetadataDates.IsDate(op.Value))photo.DateCandidates.Add(new(op.Value,value)); }
+            if (op.Action == "copy") {
+                if(!values.ContainsKey(op.Tag))ReadCurrent(photo,op.Tag,allowEmpty:true);
+                value = Current(op.Value); if (value is null) { skipped++; continue; } if(photo.IsBatchSnapshot&&VerifiedMetadataDates.IsDate(op.Value))photo.DateCandidates.Add(new(op.Value,value)); }
             else {
                 var current = op.Action is "remove" or "setText"?null:Current(op.Tag);
                 if (op.Action is "fillMissingText" or "fillMissingAuthors" && current is not null) continue;
@@ -179,7 +181,7 @@ public sealed record MetadataPreset(string Name, IReadOnlyList<MetadataOperation
         foreach (var source in new[] { photo.Embedded, photo.Sidecar ?? photo.Embedded })
             if (source.ValueKind != JsonValueKind.Object || source.TryGetProperty("ExifTool:Error",out _) || source.TryGetProperty("Error",out _)) throw new ArgumentException("来源读取失败，不能视为缺失。");
     }
-    static string? ReadCurrent(PhotoDocument photo,string tag)
+    static string? ReadCurrent(PhotoDocument photo,string tag,bool allowEmpty=false)
     {
         CheckReadSource(photo);
         if (photo.Draft.TryGetValue(tag,out var pending)) return pending.Length == 0 ? null : pending;
@@ -192,9 +194,9 @@ public sealed record MetadataPreset(string Name, IReadOnlyList<MetadataOperation
         if(MetadataTimes.IsSystem(tag)){if(photo.Times is null)throw new ArgumentException("实际文件属性未读取。");return photo.Value(tag);}
         var metadata = tag.StartsWith("XMP-",StringComparison.Ordinal)?photo.Sidecar??photo.Embedded:photo.Embedded;
         if (!metadata.TryGetProperty(tag,out var item)) return null;
-        if(item.ValueKind==JsonValueKind.String&&item.GetString()!.Length==0)throw new ArgumentException("来源值存在但为空，不能当作确认缺失或自动清除目标。");
+        if(!allowEmpty&&item.ValueKind==JsonValueKind.String&&item.GetString()!.Length==0)throw new ArgumentException("来源值存在但为空，不能当作确认缺失或自动清除目标。");
         if (IsList(tag)) {
-            if(item.ValueKind==JsonValueKind.Array&&item.GetArrayLength()==0)throw new ArgumentException("来源空列表不能自动清除目标。");
+            if(!allowEmpty&&item.ValueKind==JsonValueKind.Array&&item.GetArrayLength()==0)throw new ArgumentException("来源空列表不能自动清除目标。");
             if (item.ValueKind != JsonValueKind.String && (item.ValueKind != JsonValueKind.Array || item.EnumerateArray().Any(w => w.ValueKind != JsonValueKind.String || w.GetString()!.Length == 0 || w.GetString()!.Contains('\0')))) throw new ArgumentException("来源列表类型无效，不能视为缺失。");
         } else if (item.ValueKind != JsonValueKind.String && !(item.ValueKind == JsonValueKind.Number && (PhotoDocument.NumericRange(tag) is not null || tag == "XMP-xmp:Rating"))) throw new ArgumentException("来源标量类型无效，不能视为缺失。");
         var text = MetadataFields.Read(metadata,tag); PhotoDocument.ValidateChanges(new Dictionary<string,string>{{tag,text}}); return text;

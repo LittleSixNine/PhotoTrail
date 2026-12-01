@@ -17,7 +17,8 @@
  <sys:String x:Key="M4.FavoriteEdit">新建／编辑收藏…</sys:String>
  <sys:String x:Key="M4.FavoriteNotice">点名称查看；采用位置须明确加入草稿。</sys:String>
  <sys:String x:Key="M4.Tracks">轨迹</sys:String>
- <sys:String x:Key="M4.Match">匹配所选照片…</sys:String>
+ <sys:String x:Key="M4.Match">更多匹配选项</sys:String>
+ <sys:String x:Key="M4.FillMissing">补齐缺失定位</sys:String>
  <sys:String x:Key="M4.TimeSelect">按轨迹时段选择照片</sys:String>
  <sys:String x:Key="M4.TimeSelection">已选择 {0} 张；仅使用有效含时轨迹，显隐不改变范围。</sys:String>
  <sys:String x:Key="M4.NoTimedTracks">没有有效含时轨迹，照片选择保持。</sys:String>

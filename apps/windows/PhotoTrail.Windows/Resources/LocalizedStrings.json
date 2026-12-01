@@ -1,4 +1,67 @@
 {
+  "收藏当前位置": {
+    "zh-Hans": "收藏当前位置",
+    "en": "Favorite this location",
+    "zh-Hant": "收藏目前位置",
+    "ja": "現在の位置をお気に入りに追加",
+    "ko": "현재 위치 즐겨찾기",
+    "es": "Añadir esta ubicación a favoritos",
+    "pt-BR": "Adicionar esta localização aos favoritos"
+  },
+  "取消收藏当前位置": {
+    "zh-Hans": "取消收藏当前位置",
+    "en": "Unfavorite this location",
+    "zh-Hant": "取消收藏目前位置",
+    "ja": "現在の位置をお気に入りから削除",
+    "ko": "현재 위치 즐겨찾기 해제",
+    "es": "Quitar esta ubicación de favoritos",
+    "pt-BR": "Remover esta localização dos favoritos"
+  },
+  "已收藏": {
+    "zh-Hans": "已收藏",
+    "en": "Favorited",
+    "zh-Hant": "已收藏",
+    "ja": "お気に入り登録済み",
+    "ko": "즐겨찾기에 추가됨",
+    "es": "En favoritos",
+    "pt-BR": "Nos favoritos"
+  },
+  "未收藏": {
+    "zh-Hans": "未收藏",
+    "en": "Not favorited",
+    "zh-Hant": "未收藏",
+    "ja": "お気に入り未登録",
+    "ko": "즐겨찾기에 없음",
+    "es": "No está en favoritos",
+    "pt-BR": "Não está nos favoritos"
+  },
+  "原照片坐标系尚未确认，请重新选点后收藏。": {
+    "zh-Hans": "原照片坐标系尚未确认，请重新选点后收藏。",
+    "en": "The photo’s coordinate system is unknown. Select a location before saving it as a favorite.",
+    "zh-Hant": "原照片座標系尚未確認，請重新選點後收藏。",
+    "ja": "写真の座標系を確認できません。場所を選び直してからお気に入りに追加してください。",
+    "ko": "사진의 좌표계를 확인할 수 없습니다. 위치를 다시 선택한 후 즐겨찾기에 추가하세요.",
+    "es": "Se desconoce el sistema de coordenadas de la foto. Selecciona una ubicación antes de guardarla en favoritos.",
+    "pt-BR": "O sistema de coordenadas da foto é desconhecido. Selecione um local antes de adicioná-lo aos favoritos."
+  },
+  "跳过缺失字段": {
+    "zh-Hans": "跳过缺失字段",
+    "en": "Skip missing fields",
+    "zh-Hant": "略過缺失欄位",
+    "ja": "不足している項目をスキップ",
+    "ko": "누락된 필드 건너뛰기",
+    "es": "Omitir campos ausentes",
+    "pt-BR": "Pular campos ausentes"
+  },
+  "不跳过，保留原名": {
+    "zh-Hans": "不跳过，保留原名",
+    "en": "Do not skip; keep the original name",
+    "zh-Hant": "不略過，保留原名",
+    "ja": "スキップせず元の名前を維持",
+    "ko": "건너뛰지 않고 원래 이름 유지",
+    "es": "No omitir; conservar el nombre original",
+    "pt-BR": "Não pular; manter o nome original"
+  },
   "\n全库：": {
     "zh-Hans": "\n全库：",
     "en": "\nEntire library：",

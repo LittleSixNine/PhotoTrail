@@ -47,6 +47,8 @@ public partial class MainWindow
     void M9SetSessionZone(string id){
         _=TimeZoneInfo.FindSystemTimeZoneById(id);sessionCameraZone=id;SessionTime.InitialZone=id;MetadataInspector.DisplayTimeZone=TimeZoneInfo.FindSystemTimeZoneById(id);
         foreach(var row in photos)row.Document.SetSessionZone(id);
+        foreach(var batch in removedPhotos)
+            foreach(var item in batch.Rows)item.Row.Document.SetSessionZone(id);
         InvalidateBatchTrack();InvalidateDates();PhotoGpxInputChanged(this,new RoutedEventArgs());preparedSave=null;ExecuteSaveButton.IsEnabled=false;RenameRulesChanged(this,new RoutedEventArgs());RefreshSelection();RefreshMatchTime();
         Status.Text=L10n.Text("当前批次时区已调整；原始值和草稿未改，旧计算结果已失效。");
     }

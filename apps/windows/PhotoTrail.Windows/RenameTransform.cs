@@ -102,7 +102,7 @@ internal static class RenameTransform
             var changed=Transform(selected,r,index,metadata,date,dates);
             if(changed.Name.Length>4096)throw new ArgumentException("中间名称过长。");
             var result=r.Part switch{"entire"=>changed.Name,"dottedExtension"=>parts.Stem+changed.Name,"extensionOnly"=>parts.Stem+(changed.Name.Length==0?"":"."+changed.Name),_=>changed.Name+parts.Extension};
-            return(result,changed.Issue,r.SkipMissing&&changed.Issue is "missingDate" or "missingTag" or "listMismatch");
+            return(result,changed.Issue,r.SkipMissing&&changed.Issue=="listMismatch");
         }catch(RegexMatchTimeoutException){throw new ArgumentException("正则超过100ms；未生成名称。");}catch(OverflowException error){throw new ArgumentException("编号或数值运算超出64位范围。",error);}
     }
     static (string Name,string? Issue) Transform(string name,RenameRule r,int index,Func<string,string?>? metadata,VerifiedPhotoDate? date,IReadOnlyDictionary<string,VerifiedPhotoDate?>? dates) {

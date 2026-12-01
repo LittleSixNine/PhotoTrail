@@ -8,7 +8,7 @@ Portable is the review candidate shape, not a decided production installer. Inst
 
 # Windows x64 portable development candidate
 
-The existing version remains 0.5.10-win.m5. Batch, exact source commit and EXE/DLL/DateHost SHA256 identify each candidate. No installer, signature, release or update channel is approved by this development package.
+The 2026-12-01 Windows development build is 0.5.10-win.parity.20261201. Batch, exact source commit and EXE/DLL/DateHost SHA256 identify each candidate. No installer, signature, release or update channel is approved by this development package.
 
 Use a separate extracted folder and test copies of photos. Prerequisites are Windows 11 x64, .NET 10 Windows Desktop Runtime and WebView2 Evergreen Runtime. The complete existing ExifTool folder and the fixed 38-file DateHost combination must remain beside the application. Do not mix DateHost files between candidates. Missing date host or protocol/source mismatch must fail explicitly; no alternate date core is used.
 

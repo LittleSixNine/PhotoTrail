@@ -13,6 +13,16 @@ static class V1SubsetChecks
   JsonNode Source(int action,string text="<XMP-dc:Title>"){var j=JsonNode.Parse(fixture)!;j["rules"]![0]!["action"]=action;j["rules"]![0]!["text"]=text;return j;}
   RenameScheme Import(JsonNode j)=>RenameSchemeLibrary.Import(j.ToJsonString(),"source");
   string Semantic(RenameRule r)=>JsonSerializer.Serialize(r);
+  var legacy=Source(67);
+  Check(Import(legacy).Order.SkipMissingFields,"legacy-missing-field-setting-defaults-to-skip");
+  foreach(bool skip in new[]{true,false})
+  {
+   var current=Source(67);
+   current["settings"]!["skipMissingFields"]=skip;
+   var scheme=Import(current);
+   var roundTrip=RenameSchemeLibrary.Import(MacRenamePreset.Export(scheme),"round trip");
+   Check(scheme.Order.SkipMissingFields==skip && roundTrip.Order.SkipMissingFields==skip,"missing-field-setting-round-trip-"+skip);
+  }
   var exports=new List<object>();
   foreach(var action in new[]{1,2,5,24,40,46,66,67,68,69,70,71,95,97}) {
    var j=Source(action,action==95?"old":"X");var raw=j["rules"]![0]!;raw["lexicalCases"]!["Noun"]="upper";
@@ -39,7 +49,8 @@ static class V1SubsetChecks
    using(var cancel=new CancellationTokenSource()){cancel.Cancel();try{await RenameExecutor.ExecuteAsync(plan,Path.Combine(root,"journals"),cancel.Token);}catch(OperationCanceledException){}Check(File.Exists(source)&&await PhotoDocument.HashAsync(source)==original,"cancel-no-rename-"+action);}
    var outcome=await RenameExecutor.ExecuteAsync(plan,Path.Combine(root,"journals"));Check(outcome.Complete&&await PhotoDocument.HashAsync(Path.Combine(root,target))==original,"frozen-execute-SHA-"+action);
    Check((await RenameExecutor.RestoreAsync(outcome.Journal,Path.Combine(root,"journals"))).Complete&&await PhotoDocument.HashAsync(source)==original,"restore-original-SHA-"+action);
-   var missing=rules[0] with{Text="<IFD0:Absent>"};Check(RenamePlan.Apply("old.jpg",[new("prefix","earlier_"),missing],0,Tag)=="old.jpg","missing-skip-resets-original-"+action);
+   var missing=rules[0] with{Text="<IFD0:Absent>"};Check(RenamePlan.Apply("old.jpg",[new("prefix","earlier_"),missing],0,Tag)=="earlier_old.jpg","missing-field-skips-one-rule-"+action);
+   Check(RenamePlan.ApplyVerified("old.jpg",[new("prefix","earlier_"),missing],0,Tag,null,skipMissingFields:false)=="old.jpg","missing-field-retains-group-when-configured-"+action);
    Check(RenamePlan.Apply("old.jpg",[new("prefix","earlier_"),missing with{SkipMissing=false}],0,Tag)=="earlier_old.jpg","missing-continue-preserves-current-"+action);
    Check(RenamePlan.Apply("old.jpg",[rules[0] with{Enabled=false}],0,Tag)=="old.jpg","disabled-retained-not-executed-"+action);
   }

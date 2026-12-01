@@ -36,8 +36,7 @@ public partial class MainWindow : Window
     private string previewOrientation="";
     private int photoPreviewRevision;
 
-    private readonly string[] extensions = [".jpg", ".jpeg", ".png", ".heic", ".dng", ".tif", ".tiff", ".xmp", ".arw", ".nef", ".raf", ".cr2", ".cr3", ".rw2", ".orf", ".pef"];
-    public MainWindow() { L10n.InitializeForSettings(); InitializeComponent(); RenameDatePriority.Text=RenameOrderSettings.DefaultDatePriority; L10n.TranslateResources(Resources); CaptureEditorBaseline(); metadataBaseFont=FontSize; foreach(var field in Fields)fieldLabels[field.Tag]=field.Apply.Content.ToString()!.Replace(field.Tag,"").Trim(' ','·'); DatePlanChanged(this,new RoutedEventArgs()); Photos.ItemsSource = photos;PhotoStrip.ItemsSource=System.Windows.Data.CollectionViewSource.GetDefaultView(photos); TrackList.ItemsSource = tracks;TrackDisplayRows.ItemsSource=tracks; ClipboardField.ItemsSource = Fields.Select(field => new { field.Tag, Name = fieldLabels[field.Tag]+" · "+field.Tag }).ToArray(); ClipboardField.SelectedIndex = 0; InitializePresetEditor();
+    public MainWindow() { L10n.InitializeForSettings(); InitializeComponent(); RenameDatePriority.Text=RenameOrderSettings.DefaultDatePriority; L10n.TranslateResources(Resources); CaptureEditorBaseline(); metadataBaseFont=FontSize; foreach(var field in Fields)fieldLabels[field.Tag]=field.Apply.Content.ToString()!.Replace(field.Tag,"").Trim(' ','·'); DatePlanChanged(this,new RoutedEventArgs()); photos.CollectionChanged+=PhotoPairsChanged;Photos.ItemsSource = photos;PhotoStrip.ItemsSource=System.Windows.Data.CollectionViewSource.GetDefaultView(photos); TrackList.ItemsSource = tracks;TrackDisplayRows.ItemsSource=tracks; ClipboardField.ItemsSource = Fields.Select(field => new { field.Tag, Name = fieldLabels[field.Tag]+" · "+field.Tag }).ToArray(); ClipboardField.SelectedIndex = 0; InitializePresetEditor();
         AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent,new RoutedEventHandler((s,e)=>{if(!fillingEditor)InvalidateDates();}));
         AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent,new RoutedEventHandler((s,e)=>{if(!fillingEditor)InvalidateDates();}));
     }
@@ -576,7 +575,7 @@ public partial class MainWindow : Window
     }
     private async void ReadPhoto(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Multiselect = true, Filter = L10n.Text("照片与XMP|") + string.Join(";", extensions.Select(x => "*" + x)) };
+        var dialog = new OpenFileDialog { Multiselect = true, Filter = L10n.Text("照片与XMP|") + string.Join(";", ImportSource.Types.Keys.Select(x => "*" + x)) };
         if (dialog.ShowDialog(this) == true) await ImportAsync(dialog.FileNames);
     }
     private async void ReadFolder(object sender, RoutedEventArgs e)

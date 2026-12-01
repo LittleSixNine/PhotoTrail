@@ -1,3 +1,9 @@
+## Windows 与 Mac 0.5.20 对齐进展 · 2026-12-01
+
+地图可按已导入轨迹的时段选图，缺少 UTC 偏移的拍摄时间使用当前批次相机时区解释。补定位只改所选照片中缺少定位且可编辑的成员。原有坐标、其他草稿与高级匹配选项保留。收藏星按当前预览的照片取值，首次收藏可命名，已有位置再次点击会移除。多选仍只解码当前预览，按选择张数显示叠层和数量。
+
+改名方案的 `skipMissingFields` 默认为真。型号、日期或标签缺失时跳过该条规则，关闭后配对成员各保留原名。新导入支持 `.jpe`，GIF、BMP、WebP、AVIF、JP2 可查看元数据。后五种格式保留只读资格。固定本地卷的深路径改名与恢复共用同一套文件身份校验。
+
 WIN-RELEASE-PREP-20261023 approval correction (2026-10-23): the user explicitly accepts all remaining listed v1 restrictions as the first-release interoperability boundary: Windows-only actions17–23,28–31,33–37,39,78–94,100–111; the listed date/timezone/regex/filter/settings subsets; structural/resource/counter limits; and no guessed legacy Windows-to-Mac conversion. Existing parameter retention and bounded actions66–71 remain unchanged. Acceptance is not a fix, full equivalence, Mac consumption, user acceptance, or a waiver of safety regressions. Production remains3e80305ad4b7fe48e0cd6b16f318f575b5bd1e59; this is documentation only. Earlier pending-decision wording is historical and superseded by this user decision.
 
 WIN-V1-TIMING-20261023: Mac v1 actions66–71 now accept the bounded non-music photo/file/date template subset documented below. Legal unused lexical dictionaries, caseSensitive on pure insertion actions1/2/5, and an unused timeZone are retained through import, local save/reload and export. Matching actions still reject unproved case folding; unknown template tokens reject the whole preset. This is Windows validation; final Mac consumption remains PENDING. No performance optimization is included.

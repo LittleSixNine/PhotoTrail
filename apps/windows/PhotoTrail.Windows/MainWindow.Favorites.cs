@@ -2,12 +2,47 @@ using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 namespace PhotoTrail.Windows;
 public partial class MainWindow {
  MapWorkspaceSnapshot? mapWorkspace;Guid? editingFavorite;bool fillingMapSettings,userMapMoved,mapLocationPending;int mapViewEpoch;
  void LoadMapWorkspace(){try{mapWorkspace=MapWorkspace.Read(MapWorkspace.DefaultPath);fillingMapSettings=true;MapSelectedOnly.IsChecked=mapWorkspace.State.SelectedOnly;MapStartWithDevice.IsChecked=mapWorkspace.State.StartWithDevice;GoogleLayerChoice.SelectedIndex=Array.IndexOf(new[]{"roadmap","satellite","hybrid","terrain"},mapWorkspace.State.GoogleLayer);userMapMoved=mapWorkspace.State.OpenView is not null;RefreshFavorites();FavoriteStatus.Text=L10n.Message(L10n.Text("已读取本机手填收藏；预览不应用，不自动采用查询文字。"));}catch(Exception){mapWorkspace=null;FavoriteStatus.Text=L10n.Message(L10n.Text("收藏/地图偏好不可读取，未自动覆盖；当前输入可保留。"));}finally{fillingMapSettings=false;}}
- void RefreshFavorites(){if(mapWorkspace is null)return;FavoriteList.ItemsSource=FavoritesExpanded.IsChecked==true?mapWorkspace.State.Favorites:mapWorkspace.State.Favorites.Take(2).ToArray();}
+ void RefreshFavorites(){if(mapWorkspace is null)return;FavoriteList.ItemsSource=FavoritesExpanded.IsChecked==true?mapWorkspace.State.Favorites:mapWorkspace.State.Favorites.Take(2).ToArray();RefreshFavoriteStar();}
  void PersistMapState(MapWorkspaceState state){if(mapWorkspace is null)throw new InvalidOperationException(L10n.Text("先解决收藏读取失败；未覆盖。"));mapWorkspace=MapWorkspace.Save(MapWorkspace.DefaultPath,mapWorkspace,state);}
+ FavoriteLocation? FavoriteAt(MapPoint point)=>mapWorkspace?.State.Favorites.FirstOrDefault(f=>Math.Abs(f.Point.Latitude-point.Latitude)<0.000001 && Math.Abs(f.Point.Longitude-point.Longitude)<0.000001);
+ void RefreshFavoriteStar()
+ {
+     if(favoriteStar is null)return;
+     var doc=(Photos.SelectedItem as PhotoRow)?.Document;
+     var point=doc?.PositionWithDatum(true);
+     bool saved=point is not null && FavoriteAt(point) is not null;
+     favoriteStar.Content=saved?"★":"☆";
+     favoriteStar.IsEnabled=!busy && !renameRecoveryRequired && mapWorkspace is not null && doc?.Position() is not null;
+     var label=L10n.Text(saved?"取消收藏当前位置":"收藏当前位置");
+     favoriteStar.ToolTip=label;
+     AutomationProperties.SetName(favoriteStar,label);
+     AutomationProperties.SetItemStatus(favoriteStar,L10n.Text(saved?"已收藏":"未收藏"));
+ }
+ void TogglePhotoFavorite(object sender,RoutedEventArgs e)
+ {
+     if(busy||renameRecoveryRequired||mapWorkspace is null||Photos.SelectedItem is not PhotoRow row)return;
+     if(row.Document.PositionWithDatum(true) is not {} point){Status.Text=L10n.Text("原照片坐标系尚未确认，请重新选点后收藏。");return;}
+     if(FavoriteAt(point) is {} saved)
+     {
+         try
+         {
+             PersistMapState(mapWorkspace.State with{Favorites=mapWorkspace.State.Favorites.Where(f=>f.Id!=saved.Id).ToArray()});
+             if(editingFavorite==saved.Id)NewFavorite(sender,e);
+             RefreshFavorites();
+         }
+         catch(Exception){Status.Text=L10n.Text("收藏未删除，旧文件保持，请重读后核对。");}
+         return;
+     }
+     NewFavorite(sender,e);
+     FavoriteLongitude.Text=point.Longitude.ToString("R",CultureInfo.InvariantCulture);
+     FavoriteLatitude.Text=point.Latitude.ToString("R",CultureInfo.InvariantCulture);
+     M4FavoriteEditor();
+ }
  private void FavoritesExpand(object s,RoutedEventArgs e){if(IsLoaded)RefreshFavorites();}
  private void ReloadFavorites(object s,RoutedEventArgs e){LoadMapWorkspace();}
  private void NewFavorite(object s,RoutedEventArgs e){editingFavorite=null;FavoriteList.SelectedIndex=-1;FavoriteName.Text=FavoriteNote.Text=FavoriteLongitude.Text=FavoriteLatitude.Text="";FavoriteStatus.Text=L10n.Message(L10n.Text("新收藏仅接收手填名称、备注和WGS84坐标；未从服务复制内容。"));}

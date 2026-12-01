@@ -14,7 +14,7 @@ public static class TrackAdjustment
         if(!double.IsFinite(seconds)||!double.IsFinite(east)||!double.IsFinite(north)||distance>100000||Math.Abs(seconds)>315576000)
             throw new ArgumentException("轨迹偏移须为有限数；距离最多100公里，时间最多315576000秒。");
         if(source.Segments.Count==0||source.Segments.Sum(s=>s.Count) is <1 or >1000000)throw new InvalidDataException("轨迹点数无效。");
-        if(seconds!=0&&!source.Segments.Any(s=>s.Any(p=>p.Time is not null)))throw new ArgumentException("整条轨迹没有时间，不能调整时间。");
+        if(seconds!=0&&!source.HasTimedPoints)throw new ArgumentException("整条轨迹没有时间，不能调整时间。");
         double bearing=Math.Atan2(east,north),angular=distance/6371008.8,radians=Math.PI/180;
         long ticks=checked((long)Math.Round(seconds*TimeSpan.TicksPerSecond,MidpointRounding.AwayFromZero));
         var segments=new List<IReadOnlyList<TrackPoint>>();
