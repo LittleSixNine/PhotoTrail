@@ -31,7 +31,7 @@ struct PhotoTrailApp: App {
         }
         L10n.configureDefaults()
         let appStore = Store(initialState: PhotoTrailState(),
-                             reduce: PhotoTrailReducer(),
+                             reduce: PhotoTrailReducer(updateDockSaveProgress: DockSaveProgressView.update),
                              undoEnabled: true,
                              didUndo: PhotoTrailState.didUndoRedo,
                              didRedo: PhotoTrailState.didUndoRedo)

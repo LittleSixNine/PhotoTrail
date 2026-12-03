@@ -10,9 +10,14 @@ import UDF
 // Update state given an event
 
 struct PhotoTrailReducer: Reducer, Sendable {
+    private let updateDockSaveProgress: (@MainActor @Sendable (Double?) -> Void)?
     let logger =
         Logger(subsystem: Bundle.main.bundleIdentifier ?? "PhotoTrail",
                category: "reducer")
+
+    nonisolated init(updateDockSaveProgress: (@MainActor @Sendable (Double?) -> Void)? = nil) {
+        self.updateDockSaveProgress = updateDockSaveProgress
+    }
 
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     func reduce(_ state: PhotoTrailState,
@@ -419,7 +424,17 @@ struct PhotoTrailReducer: Reducer, Sendable {
             newState.mainWindow?.isDocumentEdited = newState.unsavedChanges
         }
 
+        if let updateDockSaveProgress {
+            let progress = batchSaveProgress(newState)
+            if progress != batchSaveProgress(state) { updateDockSaveProgress(progress) }
+        }
+
         return newState
+    }
+
+    private func batchSaveProgress(_ state: PhotoTrailState) -> Double? {
+        guard state.saveInProgress, !state.renameInProgress, state.saveTotal > 1 else { return nil }
+        return Double(state.saveCompleted) / Double(state.saveTotal)
     }
 }
 
