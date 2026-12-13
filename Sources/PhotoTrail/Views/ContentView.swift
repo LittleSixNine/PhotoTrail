@@ -48,6 +48,24 @@ struct ContentView: View {
                     Button(L10n.text("返回批量编辑")) { renameSelected = false; alternateLayout = false }
                 }.font(.callout).padding(12)
             }
+            if !locationWorkspace.regionWarnings.isEmpty && !store.saveInProgress {
+                DisclosureGroup {
+                    ScrollView {
+                        Text(locationWorkspace.regionWarnings.joined(separator: "\n"))
+                            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(maxHeight: 120)
+                } label: {
+                    HStack {
+                        if locationWorkspace.savedRegionCount > 0 {
+                            Text(L10n.text("已保存定位：%1$@ 张。", locationWorkspace.savedRegionCount))
+                        }
+                        Text(L10n.text("未查到地区名称的照片：%1$@ 张。已有地区信息已保留。", locationWorkspace.regionWarnings.count))
+                        Spacer()
+                        Button { locationWorkspace.regionWarnings = [] } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.plain).accessibilityLabel(L10n.text("关闭提示"))
+                    }
+                }.font(.callout).padding(10)
+            }
             if let ignoredFileNotice {
                 HStack(spacing: 10) {
                     Label(L10n.text("本次已跳过 %1$@ 个不支持的文件。支持照片、MOV／MP4 视频及 GPX、KML、KMZ 轨迹。", ignoredFileNotice),

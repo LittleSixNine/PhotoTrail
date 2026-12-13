@@ -41,6 +41,8 @@ The star saves the current location as a favorite; the wide button below the fav
 
 The region-filling checkbox shares one preference with Settings. It defaults to on and preserves your existing choice. When enabled, applying locations and saving fill only empty region fields, preserving existing text. Changes are staged until you save the photos.
 
+If online lookup fails or times out, PhotoTrail checks the bundled Natural Earth boundaries offline. Coverage varies. Only the country and state may be available, and points near borders may have no match. Coordinates can still be saved. Expand the notice for details.
+
 Untimed routes are view-only; matching stays within recorded segments and their time coverage.
 
 Files opened from Finder are imported in order. An invalid coordinate or a missing timestamp breaks interpolation at that point. The track on either side remains usable.

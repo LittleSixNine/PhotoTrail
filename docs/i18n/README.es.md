@@ -41,6 +41,8 @@ La estrella guarda la ubicación actual como favorita; el botón ancho bajo la l
 
 La casilla para completar la región comparte una única preferencia con Ajustes. Está activada de forma predeterminada y conserva tu elección anterior. Cuando está activada, al aplicar ubicaciones y guardar solo completa campos de región vacíos y conserva el texto existente. Los cambios quedan pendientes hasta que guardes las fotos.
 
+Si la consulta en línea falla o tarda demasiado, PhotoTrail usa los límites administrativos de Natural Earth sin conexión. A veces solo se identifica el país y la provincia, y cerca de los límites puede no haber resultados. Las coordenadas se pueden guardar igualmente. Despliega el aviso para ver los detalles.
+
 Las rutas sin tiempos por punto solo se visualizan. La asociación respeta los segmentos y el intervalo registrado.
 
 Los archivos abiertos desde Finder se importan en orden. Una coordenada inválida o una marca de tiempo ausente interrumpe la interpolación en ese punto. Los tramos a ambos lados siguen disponibles.

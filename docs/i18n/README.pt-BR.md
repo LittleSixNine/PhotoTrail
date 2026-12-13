@@ -41,6 +41,8 @@ A estrela salva o local atual como favorito; o botão largo abaixo da lista expa
 
 A caixa para completar a região usa a mesma preferência de Ajustes. Ela vem ativada e mantém sua escolha anterior. Quando ativada, ao aplicar localizações e salvar, preenche apenas os campos de região vazios e preserva o texto existente. As alterações ficam pendentes até você salvar as fotos.
 
+Se a consulta online falhar ou demorar demais, o PhotoTrail usa os limites administrativos do Natural Earth offline. Em alguns locais, só é possível identificar o país e o estado. Perto das divisas, pode não haver resultados. As coordenadas ainda podem ser salvas. Expanda o aviso para ver os detalhes.
+
 Rotas sem horários por ponto servem apenas para visualização. A associação respeita os segmentos e o período registrado.
 
 Os arquivos abertos pelo Finder são importados em ordem. Uma coordenada inválida ou um horário ausente interrompe a interpolação nesse ponto. Os trechos dos dois lados continuam disponíveis.

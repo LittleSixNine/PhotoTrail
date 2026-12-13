@@ -101,7 +101,9 @@ enum LocationHelper {
         guard isCurrent() else { return }
         var addresses: [ImageData.ID: Place] = [:]
         var failures: [String] = []
-        let lookup = lookupAddress ?? { try await workspace.address(at: $0, provider: $1) }
+        var failedName = ""
+        let batch = RegionBatch()
+        let lookup = lookupAddress ?? { try await workspace.address(at: $0, provider: $1, batch: batch, retry: linkedRevision == nil) }
         for image in request.images where canFillRegion(image) {
             guard isCurrent(), let point = image.metadata.location else { return }
             let coordinate = MapCoordinate(latitude: point.latitude, longitude: point.longitude)
@@ -111,6 +113,7 @@ enum LocationHelper {
                 addresses[image.id] = address
             } catch {
                 if error is CancellationError { return }
+                failedName = image.name
                 failures.append(OperationFailure.message(image.name, error: error))
             }
         }
@@ -124,7 +127,12 @@ enum LocationHelper {
             summary = L10n.text("地区信息已暂存：%1$@ 张；查询失败：%2$@ 张；未补齐：%3$@ 张。请写入所有元数据。",
                                 changed, failures.count, request.images.count - changed - failures.count)
         }
-        workspace.status = ([summary] + failures).joined(separator: "\n\n")
+        if linkedRevision != nil, !failures.isEmpty {
+            workspace.status = L10n.text("未查到地区名称的照片：%1$@ 张。已有地区信息已保留。", failures.count)
+                + (failures.count == 1 ? " " + failedName : "")
+        } else {
+            workspace.status = ([summary] + failures).joined(separator: "\n\n")
+        }
         if linkedRevision == nil, !failures.isEmpty { OperationFailure.present(workspace.status) }
     }
 

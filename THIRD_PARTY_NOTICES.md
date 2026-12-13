@@ -59,3 +59,7 @@ THE SOFTWARE.
 AMap JS API is loaded online from the official service, not vendored. Its use
 is subject to AMap's service terms and the developer's own credentials and quota.
 No AMap approval of the local inverse formula or its accuracy is implied.
+
+## Natural Earth
+
+OfflineRegions.bin contains simplified, inset polygons and selected localized names derived from [Natural Earth 1:10m Admin 1, version 5.1.1](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/). Made with Natural Earth. The source data is in the public domain. Boundaries are approximate and may differ from current local administrative divisions.

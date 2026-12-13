@@ -155,12 +155,18 @@ enum SaveHelper {
         let pairs = Dictionary(grouping: store.imageData.filter(\.isLivePhotoPair), by: \.livePhotoAssetID)
         // Do the save in the background, report when done.
         let task = Task {
+            let changedLocations = Set(store.imageData.compactMap {
+                $0.metadata.location != $0.original?.location && $0.metadata.location != nil ? $0.id : nil
+            })
+            let batch = RegionBatch()
+            var warnings: [String] = []
+            workspace?.regionWarnings = []
             let resolvedFiles = await resolveAddresses(fileImages, images: store.imageData, workspace: workspace,
-                onFailure: { store.send(.saveFailure($0), undoable: false) })
+                onFailure: { warnings.append($0) }, batch: batch)
             let resolvedXmp = await resolveAddresses(xmpImages, images: store.imageData, workspace: workspace,
-                onFailure: { store.send(.saveFailure($0), undoable: false) })
+                onFailure: { warnings.append($0) }, batch: batch)
             let resolvedCombined = await resolveAddresses(combined, images: store.imageData, workspace: workspace,
-                onFailure: { store.send(.saveFailure($0), undoable: false) })
+                onFailure: { warnings.append($0) }, batch: batch)
             async let libUpdated = saveToLibrary(store, libraryImages)
             async let imgUpdated = saveToImage(store, resolvedFiles.filter { !groupedIDs.contains($0.key) })
             async let xmpUpdated = saveToImage(store, resolvedXmp.filter { !groupedIDs.contains($0.key) }, xmp: true)
@@ -216,6 +222,12 @@ enum SaveHelper {
                 } else {
                     .saveTagError
                 }
+            if !warnings.isEmpty {
+                workspace?.savedRegionCount = store.imageData.filter { image in
+                    changedLocations.contains(image.id) && image.original?.location == image.metadata.location
+                }.count
+            }
+            workspace?.regionWarnings = warnings
             store.send(.saveComplete(sendStatus), undoable: false)
         }
         return task
@@ -223,7 +235,7 @@ enum SaveHelper {
 
     static func resolveAddresses(_ snapshots: [ImageData.ID: Metadata], images: [ImageData],
                                  workspace: LocationWorkspace?, onFailure: ((String) -> Void)? = nil,
-                                 defaults: UserDefaults = .standard,
+                                 batch: RegionBatch = RegionBatch(), defaults: UserDefaults = .standard,
                                  lookupAddress: ((MapCoordinate, String) async throws -> Place)? = nil
     ) async -> [ImageData.ID: Metadata] {
         guard let workspace,
@@ -237,7 +249,7 @@ enum SaveHelper {
         }
         let originals = Dictionary(uniqueKeysWithValues: images.map { ($0.id, $0) })
         let provider = defaults.string(forKey: "PhotoTrailMapProvider") ?? "amap"
-        let lookup = lookupAddress ?? { try await workspace.address(at: $0, provider: $1) }
+        let lookup = lookupAddress ?? { try await workspace.address(at: $0, provider: $1, batch: batch) }
         var resolved = snapshots
         for (id, snapshot) in snapshots {
             guard isCurrent() else { return snapshots }

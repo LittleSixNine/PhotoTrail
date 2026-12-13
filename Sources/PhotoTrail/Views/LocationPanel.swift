@@ -56,7 +56,8 @@ struct LocationPanel: View {
             do {
                 if automaticRegion { try await Task.sleep(for: .milliseconds(500)) }
                 let place = try await workspace.address(at:
-                    MapCoordinate(latitude: point.latitude, longitude: point.longitude), provider: provider)
+                    MapCoordinate(latitude: point.latitude, longitude: point.longitude), provider: provider,
+                    retry: manualLookupKey == key)
                 let name = place.regionName
                 guard !Task.isCancelled, key == regionKey,
                       automaticRegion || (manualLookup > 0 && manualLookupKey == key) else { return }

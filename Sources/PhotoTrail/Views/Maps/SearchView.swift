@@ -229,6 +229,11 @@ struct SearchView: View {
                 } else if let place = searchInfo.selection {
                     Button(L10n.text("应用到照片")) {
                         let ids = store.selection
+                        let point = place.coordinate
+                        if !place.regionName.isEmpty {
+                            let location = MapCoordinate(latitude: point.latitude, longitude: point.longitude)
+                            workspace.rememberRegion(place, key: workspace.regionKey(location, provider: "apple"))
+                        }
                         store.send(.placeSelection(place))
                         store.send(.confirmedWGS84Location(place.coordinate.coord2D), description: "search selection")
                         LocationHelper.scheduleLinkedRegions(store, workspace: workspace, ids: ids)

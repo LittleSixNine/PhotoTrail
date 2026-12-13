@@ -117,34 +117,31 @@ final class LocationWorkspace {
         }
     }
 
-    func address(at point: MapCoordinate, provider: String) async throws -> Place {
-        let key = "\(L10n.language.rawValue):\(provider):\(point.latitude):\(point.longitude)"
-        if let cached = regionCache[key] { return cached }
-        guard ProcessInfo.processInfo.environment["PHOTOTRAIL_OFFLINE_TESTS"] != "1" else {
-            throw URLError(.notConnectedToInternet)
-        }
+    @ObservationIgnored var pendingRegions: [String: Task<Place, Error>] = [:]
+    @ObservationIgnored var recentRegions: [String: (until: ContinuousClock.Instant, result: Result<Place, Error>, suspended: Bool)] = [:]
+    @ObservationIgnored var regionTestLookup: ((MapCoordinate) async throws -> Place)?
+    var savedRegionCount = 0
+    var regionWarnings: [String] = []
+
+    static func appleAddress(_ point: MapCoordinate, locale: Locale) async throws -> Place {
         let place: Place
-        if provider == "amap", let lookupAMapRegion, ready {
-            place = try await lookupAMapRegion(point)
-        } else if #available(macOS 26, *) {
+        if #available(macOS 26, *) {
             guard let request = MKReverseGeocodingRequest(location:
                 CLLocation(latitude: point.latitude, longitude: point.longitude)) else {
                 throw URLError(.badURL)
             }
-            request.preferredLocale = L10n.locale
+            request.preferredLocale = locale
             guard let item = try await request.mapItems.first else { throw URLError(.badServerResponse) }
             var address = Place(from: item)
             address.coordinate = Coordinate(latitude: point.latitude, longitude: point.longitude)
             place = address
         } else {
             guard let address = try await ReverseLocationFinder.legacyPlace(
-                at: CLLocation(latitude: point.latitude, longitude: point.longitude), locale: L10n.locale) else {
+                at: CLLocation(latitude: point.latitude, longitude: point.longitude), locale: locale) else {
                 throw URLError(.badServerResponse)
             }
             place = address
         }
-        if regionCache.count >= 256 { regionCache.removeAll() }
-        regionCache[key] = place
         return place
     }
 
